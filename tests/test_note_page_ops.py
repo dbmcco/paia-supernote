@@ -16,6 +16,16 @@ class _FakePage:
             "RECOGNFILESTATUS": "1",
         }
 
+    # the real page carries its sections on the object; the fake has the slots
+    def set_recogn_file(self, content) -> None:
+        self.recogn_file = content
+
+    def set_recogn_text(self, content) -> None:
+        self.recogn_text = content
+
+    def set_totalpath(self, content) -> None:
+        self.totalpath = content
+
 
 class _FakeNotebook:
     def __init__(self, page_ids: list[str]) -> None:
@@ -61,8 +71,8 @@ def test_copy_pages_to_end_increases_destination_count(
     loaded = iter([source, target])
     monkeypatch.setattr(note_page_ops, "_load_from_bytes", lambda _bytes: next(loaded))
     monkeypatch.setattr(
-        note_page_ops.sn_manip,
-        "reconstruct",
+        note_page_ops,
+        "reconstruct_preserving",
         lambda notebook: notebook,
     )
 
@@ -70,7 +80,9 @@ def test_copy_pages_to_end_increases_destination_count(
 
     assert updated.get_total_pages() == 2
     assert updated.get_page(1).metadata["PAGEID"] == "source-1"
-    assert updated.get_page(1).metadata["RECOGNTEXT"] == "0"
+    # the copied page keeps its recognition data; it travels with the page
+    assert updated.get_page(1).metadata["RECOGNTEXT"] == "123"
+    assert updated.get_page(1).metadata["RECOGNSTATUS"] == "1"
 
 
 def test_copy_pages_to_end_clears_native_star_marker(
@@ -82,8 +94,8 @@ def test_copy_pages_to_end_clears_native_star_marker(
     loaded = iter([source, target])
     monkeypatch.setattr(note_page_ops, "_load_from_bytes", lambda _bytes: next(loaded))
     monkeypatch.setattr(
-        note_page_ops.sn_manip,
-        "reconstruct",
+        note_page_ops,
+        "reconstruct_preserving",
         lambda notebook: notebook,
     )
 
@@ -96,8 +108,8 @@ def test_remove_pages_decreases_source_count(monkeypatch: pytest.MonkeyPatch) ->
     source = _FakeNotebook(["source-0", "source-1", "source-2"])
     monkeypatch.setattr(note_page_ops, "_load_from_bytes", lambda _bytes: source)
     monkeypatch.setattr(
-        note_page_ops.sn_manip,
-        "reconstruct",
+        note_page_ops,
+        "reconstruct_preserving",
         lambda notebook: notebook,
     )
 
@@ -116,8 +128,8 @@ def test_remove_pages_leaves_blank_placeholder_when_all_pages_removed(
     source = _FakeNotebook(["source-0"])
     monkeypatch.setattr(note_page_ops, "_load_from_bytes", lambda _bytes: source)
     monkeypatch.setattr(
-        note_page_ops.sn_manip,
-        "reconstruct",
+        note_page_ops,
+        "reconstruct_preserving",
         lambda notebook: notebook,
     )
 
@@ -134,8 +146,8 @@ def test_reorder_pages_reorders_by_page_id_and_syncs_metadata(
     source = _FakeNotebook(["page-a", "page-b", "page-c"])
     monkeypatch.setattr(note_page_ops, "_load_from_bytes", lambda _bytes: source)
     monkeypatch.setattr(
-        note_page_ops.sn_manip,
-        "reconstruct",
+        note_page_ops,
+        "reconstruct_preserving",
         lambda notebook: notebook,
     )
 
@@ -149,7 +161,7 @@ def test_reorder_pages_reorders_by_page_id_and_syncs_metadata(
         "page-b",
     ]
     assert updated.metadata.pages == [page.metadata for page in updated.pages]
-    assert updated.get_page(0).metadata["RECOGNTEXT"] == "0"
+    assert updated.get_page(0).metadata["RECOGNTEXT"] == "123"  # kept: sections travel
 
 
 def test_reorder_pages_remaps_heading_keyword_and_link_source_pages(
@@ -164,8 +176,8 @@ def test_reorder_pages_remaps_heading_keyword_and_link_source_pages(
     source.links = [link]
     monkeypatch.setattr(note_page_ops, "_load_from_bytes", lambda _bytes: source)
     monkeypatch.setattr(
-        note_page_ops.sn_manip,
-        "reconstruct",
+        note_page_ops,
+        "reconstruct_preserving",
         lambda notebook: notebook,
     )
 
@@ -198,3 +210,39 @@ def test_reorder_pages_rejects_missing_duplicate_or_unknown_page_ids(
         note_page_ops.reorder_pages(
             b"source", page_order=["page-a", "page-b", "page-x"]
         )
+
+
+class TestPageOpsKeepWhatTheDeviceSees:
+    """The ops dropped stroke paths, recognition, links and id tables from every
+    page of both notebooks before reconstructing (2026-12-07). Sections must
+    travel with their page."""
+
+    def _write(self, tmp_path, data: bytes):
+        path = tmp_path / "out.note"
+        path.write_bytes(data)
+        return path
+
+    def test_remove_pages_keeps_the_remaining_pages_sections(self, tmp_path):
+        from tests.notebook_probe import FIXTURE, page_ids, page_sections
+
+        before = page_sections(FIXTURE)
+        out = self._write(tmp_path, remove_pages(FIXTURE.read_bytes(), pages=[0]))
+        assert page_sections(out) == [before[1]]
+
+    def test_reorder_pages_keeps_each_pages_sections_with_it(self, tmp_path):
+        from tests.notebook_probe import FIXTURE, page_ids, page_sections
+
+        before = page_sections(FIXTURE)
+        first, second = page_ids(FIXTURE)
+        out = self._write(
+            tmp_path, note_page_ops.reorder_pages(FIXTURE.read_bytes(), page_order=[second, first])
+        )
+        assert page_sections(out) == [before[1], before[0]]
+
+    def test_copy_pages_to_end_carries_the_copied_pages_sections(self, tmp_path):
+        from tests.notebook_probe import FIXTURE, page_sections
+
+        before = page_sections(FIXTURE)
+        data = FIXTURE.read_bytes()
+        out = self._write(tmp_path, copy_pages_to_end(data, data, source_pages=[1]))
+        assert page_sections(out) == before + [before[1]]

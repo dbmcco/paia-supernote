@@ -59,9 +59,9 @@ class TestAppendPageToNotebook:
         note_path = _make_mock_notebook(tmp_path)
         mock_nb = _mock_load_notebook(note_path)
 
-        with patch("paia_supernote.notebook_writer.sn_parser.load_notebook",
+        with patch("paia_supernote.notebook_writer.load_notebook_preserving",
                    return_value=mock_nb) as mock_load, \
-             patch("paia_supernote.notebook_writer.sn_manip.reconstruct",
+             patch("paia_supernote.notebook_writer.reconstruct_preserving",
                    return_value=b"reconstructed"):
             result = append_page_to_notebook(note_path, FAKE_RLE)
 
@@ -73,9 +73,9 @@ class TestAppendPageToNotebook:
         note_path = Path(_make_mock_notebook(tmp_path))
         mock_nb = _mock_load_notebook(str(note_path))
 
-        with patch("paia_supernote.notebook_writer.sn_parser.load_notebook",
+        with patch("paia_supernote.notebook_writer.load_notebook_preserving",
                    return_value=mock_nb), \
-             patch("paia_supernote.notebook_writer.sn_manip.reconstruct",
+             patch("paia_supernote.notebook_writer.reconstruct_preserving",
                    return_value=b"reconstructed"):
             result = append_page_to_notebook(note_path, FAKE_RLE)
 
@@ -93,9 +93,9 @@ class TestAppendPageToNotebook:
             assert os.path.exists(path), "Temp file must exist during load"
             return mock_nb
 
-        with patch("paia_supernote.notebook_writer.sn_parser.load_notebook",
+        with patch("paia_supernote.notebook_writer.load_notebook_preserving",
                    side_effect=capturing_load), \
-             patch("paia_supernote.notebook_writer.sn_manip.reconstruct",
+             patch("paia_supernote.notebook_writer.reconstruct_preserving",
                    return_value=b"reconstructed"):
             result = append_page_to_notebook(note_bytes, FAKE_RLE)
 
@@ -113,7 +113,7 @@ class TestAppendPageToNotebook:
             captured_paths.append(path)
             raise RuntimeError("load failed")
 
-        with patch("paia_supernote.notebook_writer.sn_parser.load_notebook",
+        with patch("paia_supernote.notebook_writer.load_notebook_preserving",
                    side_effect=failing_load):
             with pytest.raises(RuntimeError, match="load failed"):
                 append_page_to_notebook(note_bytes, FAKE_RLE)
@@ -127,9 +127,9 @@ class TestAppendPageToNotebook:
         mock_nb = _mock_load_notebook(note_path)
         original_id = mock_nb.get_page(0).metadata["PAGEID"]
 
-        with patch("paia_supernote.notebook_writer.sn_parser.load_notebook",
+        with patch("paia_supernote.notebook_writer.load_notebook_preserving",
                    return_value=mock_nb), \
-             patch("paia_supernote.notebook_writer.sn_manip.reconstruct",
+             patch("paia_supernote.notebook_writer.reconstruct_preserving",
                    return_value=b"ok"):
             append_page_to_notebook(note_path, FAKE_RLE)
 
@@ -141,11 +141,44 @@ class TestAppendPageToNotebook:
         note_path = _make_mock_notebook(tmp_path)
         mock_nb = _mock_load_notebook(note_path)
 
-        with patch("paia_supernote.notebook_writer.sn_parser.load_notebook",
+        with patch("paia_supernote.notebook_writer.load_notebook_preserving",
                    return_value=mock_nb), \
-             patch("paia_supernote.notebook_writer.sn_manip.reconstruct",
+             patch("paia_supernote.notebook_writer.reconstruct_preserving",
                    return_value=b"ok"):
             append_page_to_notebook(note_path, FAKE_RLE)
 
         appended_page = mock_nb.pages[-1]
         appended_page.get_layer(0).set_content.assert_called_with(FAKE_RLE)
+
+
+class TestAppendKeepsWhatTheDeviceSees:
+    """2026-12-07: an append rewrote Mgmt.note 13.8 MB -> 3.6 MB with every page
+    hash identical, because the hash covers bitmaps only. The rewrite had zeroed
+    every existing page's stroke paths, recognition data, links and id table."""
+
+    def test_append_keeps_every_existing_pages_sections_byte_for_byte(self, tmp_path):
+        from tests.notebook_probe import FIXTURE, page_sections
+
+        before = page_sections(FIXTURE)
+        assert before[0]["TOTALPATH"] and before[0]["EXTERNALLINKINFO"]
+        assert before[1]["RECOGNTEXT"] and before[1]["IDTABLE"]
+
+        rewritten = append_page_to_notebook(str(FIXTURE), FAKE_RLE)
+        out = tmp_path / "appended.note"
+        out.write_bytes(rewritten)
+
+        after = page_sections(out)
+        assert len(after) == 3
+        assert after[:2] == before
+
+    def test_the_appended_page_starts_with_no_sections_of_its_own(self, tmp_path):
+        from tests.notebook_probe import FIXTURE, page_sections
+
+        out = tmp_path / "appended.note"
+        out.write_bytes(append_page_to_notebook(str(FIXTURE), FAKE_RLE))
+
+        new_page = page_sections(out)[-1]
+        for key in ("TOTALPATH", "RECOGNFILE", "RECOGNTEXT", "EXTERNALLINKINFO", "IDTABLE"):
+            assert new_page[key] is None, key
+        assert new_page["RECOGNSTATUS"] == "0"
+        assert new_page["RECOGNFILESTATUS"] == "0"

@@ -1,6 +1,7 @@
 """Live check of the replace flow against Supernote Cloud.
 
-ABOUTME: Run explicitly: ``SN_LIVE_PROBE=1 uv run pytest -m live tests/test_uploader_live.py``.
+ABOUTME: Opt-in live check of the replace flow (``-m live``; skipped by default).
+ABOUTME: ``SN_LIVE_PROBE=1 uv run pytest -m live tests/test_uploader_live.py``
 ABOUTME: Touches only a probe notebook (``PaiaUploadProbe.note``), never his.
 
 The probe notebook is created, replaced through the staging + read-back +

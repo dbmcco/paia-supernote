@@ -43,7 +43,7 @@ def test_note_reorder_module_reorders_notebook_pages(
 
     source = _FakeNotebook(["page-a", "page-b"])
     monkeypatch.setattr(note_page_ops, "_load_from_bytes", lambda _bytes: source)
-    monkeypatch.setattr(note_page_ops.sn_manip, "reconstruct", lambda notebook: notebook)
+    monkeypatch.setattr(note_page_ops, "reconstruct_preserving", lambda notebook: notebook)
 
     updated = note_reorder.reorder_pages(b"source", page_order=["page-b", "page-a"])
 
@@ -59,7 +59,7 @@ def test_reorder_blocks_unsupported_link_metadata(
     source = _FakeNotebook(["page-a", "page-b"])
     source.links = [_UnsupportedLinkRecord()]
     monkeypatch.setattr(note_page_ops, "_load_from_bytes", lambda _bytes: source)
-    monkeypatch.setattr(note_page_ops.sn_manip, "reconstruct", lambda notebook: notebook)
+    monkeypatch.setattr(note_page_ops, "reconstruct_preserving", lambda notebook: notebook)
 
     with pytest.raises(note_reorder.UnsupportedLinkMetadataError, match="link metadata"):
         note_reorder.reorder_pages(b"source", page_order=["page-b", "page-a"])

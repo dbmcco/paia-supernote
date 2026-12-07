@@ -5,8 +5,11 @@ import os
 import tempfile
 from typing import Any
 
-import supernotelib.manipulator as sn_manip
-import supernotelib.parser as sn_parser
+from .notebook_serializer import (
+    clear_page_sections,
+    load_notebook_preserving,
+    reconstruct_preserving,
+)
 
 _OFFSET_FIELDS = (
     "RECOGNTEXT",
@@ -25,23 +28,24 @@ class UnsupportedLinkMetadataError(ValueError):
 def copy_pages_to_end(
     source_bytes: bytes, target_bytes: bytes, *, source_pages: list[int]
 ) -> bytes:
+    """Copy pages from one notebook to the end of another, keeping what they hold.
+
+    A copied page keeps its strokes, recognition, links and id table (they
+    travel on the page object); only the native star marker is cleared.
+    """
     source = _load_from_bytes(source_bytes)
     target = _load_from_bytes(target_bytes)
-    _clear_all_recognition_metadata(source)
-    _clear_all_recognition_metadata(target)
     for page_index in source_pages:
         page = copy.deepcopy(source.get_page(page_index))
-        clear_recognition_metadata(page)
         clear_filing_marker_metadata(page)
         target.pages.append(page)
     _sync_metadata_pages(target)
-    return sn_manip.reconstruct(target)
+    return reconstruct_preserving(target)
 
 
 def remove_pages(source_bytes: bytes, *, pages: list[int]) -> bytes:
     source = _load_from_bytes(source_bytes)
     remove_set = set(pages)
-    _clear_all_recognition_metadata(source)
     original_pages = list(source.pages)
     source.pages = [
         page
@@ -51,7 +55,7 @@ def remove_pages(source_bytes: bytes, *, pages: list[int]) -> bytes:
     if not source.pages:
         source.pages = [_blank_page_like(original_pages[0])]
     _sync_metadata_pages(source)
-    return sn_manip.reconstruct(source)
+    return reconstruct_preserving(source)
 
 
 def reorder_pages(source_bytes: bytes, *, page_order: list[str]) -> bytes:
@@ -70,27 +74,22 @@ def reorder_pages(source_bytes: bytes, *, page_order: list[str]) -> bytes:
         for new_index, page_id in enumerate(page_order)
     }
 
-    _clear_all_recognition_metadata(source)
     source.pages = [page_by_id[page_id] for page_id in page_order]
     _remap_footer_page_numbers(source, new_index_by_old_index)
     _sync_metadata_pages(source)
-    return sn_manip.reconstruct(source)
+    return reconstruct_preserving(source)
 
 
 def _load_from_bytes(note_bytes: bytes):
+    """Load a notebook from bytes, keeping the sections supernotelib never reads."""
     fd, path = tempfile.mkstemp(suffix=".note")
     try:
         with os.fdopen(fd, "wb") as file:
             file.write(note_bytes)
-        return sn_parser.load_notebook(path)
+        return load_notebook_preserving(path)
     finally:
         if os.path.exists(path):
             os.unlink(path)
-
-
-def _clear_all_recognition_metadata(notebook) -> None:
-    for page_index in range(notebook.get_total_pages()):
-        clear_recognition_metadata(notebook.get_page(page_index))
 
 
 def _sync_metadata_pages(notebook) -> None:
@@ -163,6 +162,7 @@ def _remap_footer_record(
 
 def _blank_page_like(page):
     blank = copy.deepcopy(page)
+    clear_page_sections(blank)
     clear_recognition_metadata(blank)
     if hasattr(blank, "is_layer_supported") and blank.is_layer_supported():
         for layer in blank.get_layers():
@@ -174,6 +174,11 @@ def _blank_page_like(page):
 
 
 def clear_recognition_metadata(page) -> None:
+    """Zero a page's section offsets and recognition status.
+
+    For a page that must start with nothing of the kind (a blank placeholder).
+    Existing pages keep theirs: ``reconstruct_preserving`` re-offsets them.
+    """
     for key in _OFFSET_FIELDS:
         if key in page.metadata:
             page.metadata[key] = "0"

@@ -12,8 +12,11 @@ import uuid
 from pathlib import Path
 from typing import Union
 
-import supernotelib.manipulator as sn_manip
-import supernotelib.parser as sn_parser
+from .notebook_serializer import (
+    clear_page_sections,
+    load_notebook_preserving,
+    reconstruct_preserving,
+)
 
 OFFSET_FIELDS = (
     "RECOGNTEXT",
@@ -25,7 +28,13 @@ OFFSET_FIELDS = (
 
 
 def clear_recognition_metadata(page) -> None:
-    """Zero stale recognition offsets and status fields on a notebook page."""
+    """Zero stale recognition offsets and status fields on a notebook page.
+
+    Only for a page that must start with nothing of the kind (the appended
+    page, a blank placeholder). Existing pages keep their offsets: the
+    serializer re-offsets them, and zeroing is what dropped handwriting
+    recognition, links and the element table on every rewrite.
+    """
     for key in OFFSET_FIELDS:
         if key in page.metadata:
             page.metadata[key] = "0"
@@ -69,18 +78,14 @@ def append_page_to_notebook(
 
 
 def _append_from_path(note_path: str, ratta_rle_bytes: bytes) -> bytes:
-    """Internal: load notebook from path, append page, reconstruct."""
-    # load_notebook returns a Notebook with layer content loaded into memory
-    notebook = sn_parser.load_notebook(note_path)
-
-    # reconstruct() recalculates layer bitmap offsets but leaves RECOGNTEXT,
-    # RECOGNFILE, TOTALPATH etc. as-is. After reconstruction the file layout
-    # changes, so ALL existing pages' recognition offsets become dangling
-    # pointers — causing the device to close the file immediately on open.
-    # Zero them on every page before appending.
-    for i in range(notebook.get_total_pages()):
-        page = notebook.get_page(i)
-        clear_recognition_metadata(page)
+    """Internal: load notebook from path, append page, reconstruct.
+    """
+    # load_notebook_preserving reads, per page, what supernotelib keeps in
+    # memory (strokes, recognition) and what it never reads (links, id table),
+    # so reconstruct_preserving can write all of it back at fresh offsets.
+    # The old path zeroed every existing page's offsets here because the stock
+    # reconstruct left them dangling; that dropped the device-visible data.
+    notebook = load_notebook_preserving(note_path)
 
     # Template: deepcopy the last page to inherit all metadata fields and structure
     last_idx = notebook.get_total_pages() - 1
@@ -90,13 +95,9 @@ def _append_from_path(note_path: str, ratta_rle_bytes: bytes) -> bytes:
     new_page_id = str(uuid.uuid4()).replace("-", "").upper()[:32]
     template_page.metadata["PAGEID"] = new_page_id
 
-    # Clear recognition data — it belongs to the original page.
-    # set_recogn_*/set_totalpath don't zero the metadata dict entries, so we
-    # also zero them directly. Stale byte-offsets in RECOGNTEXT/RECOGNFILE
-    # cause the device to close the file immediately on open.
-    template_page.set_recogn_file(None)
-    template_page.set_recogn_text(None)
-    template_page.set_totalpath(None)
+    # The new page starts with no strokes, recognition, links or id table of
+    # its own (the deepcopy would otherwise carry the template page's).
+    clear_page_sections(template_page)
     clear_recognition_metadata(template_page)
 
     # Replace MAINLAYER (layer 0) with our RATTA_RLE bytes
@@ -118,4 +119,4 @@ def _append_from_path(note_path: str, ratta_rle_bytes: bytes) -> bytes:
     notebook.pages.append(template_page)
     if hasattr(notebook, "metadata") and hasattr(notebook.metadata, "pages"):
         notebook.metadata.pages.append(template_page.metadata)
-    return sn_manip.reconstruct(notebook)
+    return reconstruct_preserving(notebook)
