@@ -174,3 +174,53 @@ PAGE WHOLE is verified: 14 pages, pages 1–8 untouched, and the daily reaches t
 3. Give the renderer a fallback font that has ★ and ✗. Use a font already on the Mac; don't download one. Test that the MARKS legend renders the glyphs.
 Don't re-append today's page. Next Monday's run is the live proof; leave a note in the report on what to look at.
 Report below, ending with the standalone line: PAGE CLEAN
+
+## Report (7 Dec, Avery): PAGE CLEAN
+
+**Read this first: page 8 of the cloud `Mgmt.note` has been blank since 11:28:41.** Not from my
+side. My last write was the 11:21 append, read back at 11:23 with pages 1–8 byte-identical; the
+cloud's own `updateTime` is 11:28:41, five minutes later, and nothing of mine has uploaded since.
+What changed on page 8 (the printed Monday page, items 1–10): its bitmap went from 288,216 bytes
+to 392 (26 ink pixels left); it gained a 551-byte stroke that the tablet's recognizer tagged
+`rectangle/1`, and MyScript output (6,503 bytes). Pages 1–4, 6, 7 and 9–14 are byte-identical to
+my 11:23 read-back. Page 5 (his handwriting) was re-saved by the tablet: strokes re-encoded
+549→243 KB, bitmap re-rendered (+929/−878 px over the whole page, net +51 of 33k) — a re-save,
+nothing lost, same shape as page 7 this morning.
+
+Why I think the text went (80%): every page in every backup carries a bitmap *and* strokes — the
+device stores handwriting as strokes and renders the bitmap from them. Page 8 was the only
+bitmap-only page: we print text as a bitmap. A pen stroke on it (the rectangle) made the tablet
+save the page, and it re-rendered the layer from its strokes; ours had none. Today was the first
+time a printed page was touched on the tablet. **So until this is fixed, a pen stroke on any of
+our pages (9–14 too) is likely to wipe it.** The cloud copies of 9–14 still hold their text;
+whether the tablet shows them is his to eyeball. I did not re-append (the brief). Plan, on his
+word: print our text into the background layer, which is how the device keeps PDFs and templates
+and never re-renders from strokes; prove it on `PaiaUploadProbe.note` with his eyes; then restore
+items 1–10 as one whole page. Half a day, test-first. Until then: read 9–14, don't write on them.
+
+**The three fixes, pushed (641 passed, 17 skipped):**
+1. Pages break between items (`7b85c98`). A unit is a numbered line with its indented `rec:`
+   line, one `Landed` bullet, the heading with its first bullet, or one legend line; a unit taller
+   than a page on its own is the only thing that splits. Tested on a shape fixture of today's page
+   (same indents, numbering, blank lines and word counts, unique tokens instead of his text) and on
+   the real page whenever the daily's file is on the Mac: items at lines 16, 54, 73, 79 straddled
+   breaks before, none now; the whole brief is 7 pages, each opening on a whole item.
+2. Glyph fallback (`9210763`). ★ and ✗ are drawn from Arial Unicode (then Menlo, Apple Symbols —
+   first one installed; nothing downloaded), measured with the font that draws them. A line
+   without a missing glyph takes the old single draw call unchanged, tested byte-equal. Runs land
+   on whole-pixel x, so a render does not drift with float sums.
+3. The CLI under the lock (`c40ba17`). `scripts/install-cli.sh` exports `uv.lock` to a
+   constraints file at install time (nothing pinned twice) and installs with
+   `uv tool install --editable`; `scripts/check_cli_env.py` fails on any version that differs or
+   is absent; README says how, and why not pipx. Here now: the pipx install (mine, this morning)
+   is gone, `uv tool` owns `~/.local/bin/supernote`, 62 packages match the lock, Pillow 12.2.0 on
+   both sides. Proof: all 7 pages of today's brief hash identically under the CLI's interpreter
+   and the repo venv. The daily's `--dry-run` answers through the installed command.
+
+**Next Monday, the live proof:** the step's marker and its "appended to Mgmt.note" line; the page
+count up by about seven; on the tablet, every page opens on a whole item, `Landed:` sits with its
+first bullet, ★ and ✗ are glyphs in the legend, not boxes; `scripts/install-cli.sh --check` says
+ok. The daemons run `87f3455` and pick up the writer at their next restart; nothing running needs
+it today. Nothing outward, no spend, his pages untouched by me.
+
+PAGE CLEAN
