@@ -8,6 +8,18 @@ Upload flow (calibrated against live Supernote Cloud 2026-04-14):
                                       (Authorization + x-amz-date headers)
   3. POST /api/file/upload/finish → { innerName: <s3_object_key>, ... }
 
+Replacing a notebook (2026-12-07, after a 403 at finish left no Mgmt.note in
+the cloud): the new bytes are uploaded under a staging name and read back
+before the old copy is removed, then renamed into place. See
+``SupernoteUploader.upload_notebook``.
+
+CSRF: the cloud rotates the XSRF token on every request, and the session is
+shared (the service's own pollers, the CLI), so a token read from the cookie
+a second ago can already be stale — that was the ``CSRF_TOKEN_EXPIRED`` at
+finish on 2026-12-07. Every API call therefore takes a fresh token from
+``GET /api/csrf`` (the SPA's source; response header ``x-xsrf-token``) in the
+same breath as the request. See ``SupernoteUploader._api_call``.
+
 All notebooks (Quick.note, LFW.note, Synth.note) live in the "Note" folder,
 directoryId = NOTE_FOLDER_ID.  Files sync at SYNC_BASE on Mac.
 """
@@ -85,6 +97,31 @@ class SupernoteUploader:
     STOP_TIMEOUT = 15.0
     #: Max seconds per launch/restore await when starting a session.
     START_TIMEOUT = 30.0
+
+    # --- Replace waits -------------------------------------------------------
+    #: Seconds the cloud takes to settle a finished upload before listing it.
+    SETTLE_SECONDS = 3.0
+    #: Seconds between polls for a deleted name to leave the listing.
+    ABSENT_POLL_SECONDS = 0.5
+    #: Seconds between read-back attempts of a just-finished upload.
+    VERIFY_POLL_SECONDS = 1.0
+    #: Read-back attempts before the staged copy counts as unverified.
+    VERIFY_ATTEMPTS = 10
+
+    # --- CSRF retries ---------------------------------------------------------
+    #: Attempts for a call the cloud answers 403. The XSRF token rotates on
+    #: every request from any client on the shared session; the cloud-api
+    #: lock keeps the /api/csrf + POST pair atomic against other lock-holders,
+    #: and these retries cover a client that does not hold it. A dead session
+    #: is 403 on every attempt and still surfaces as an auth error.
+    CSRF_RETRY_ATTEMPTS = 4
+    #: Base seconds between those attempts, scaled by the attempt number.
+    CSRF_RETRY_BACKOFF_SECONDS = 0.25
+
+    # --- Staging ownership -------------------------------------------------------
+    #: A staging copy younger than this (seconds) is another process's upload
+    #: in flight: the upload lock is per-process, so age is the only signal.
+    STALE_STAGING_SECONDS = 600.0
 
     def __init__(self, headless: bool = True) -> None:
         self.browser: Optional[Browser] = None
@@ -211,9 +248,18 @@ class SupernoteUploader:
         This is the low-level mutation primitive. Agent-facing write routes must
         perform their ledger base-revision guard before calling this method.
 
-        Safe replace strategy: record the existing file ID first, upload the new
-        version (cloud creates a versioned duplicate), then delete the OLD file
-        by its saved ID. If the upload fails, the original is untouched.
+        Replace strategy (2026-12-07): the cloud holds a copy of his notebook at
+        every point. The new bytes go up under a staging name while the old
+        copy stays; the staged copy is read back and compared before anything
+        is removed; only then is the old copy deleted and the staged one
+        renamed into place. A failure before the swap leaves the old notebook
+        untouched. A failure between the delete and the rename leaves the
+        verified staged copy (``<stem>.paia-uploading.note``), which the next
+        run discards before staging again.
+
+        The old flow deleted first so the upload would take the exact name (the
+        cloud suffixes a second file of one name as ``name(1).note``). A 403 at
+        finish then left no Mgmt.note at all.
 
         Args:
             notebook_path: Local path to the .note file.
@@ -235,26 +281,41 @@ class SupernoteUploader:
                     f"{target_name} has blocking cloud copies: {joined}"
                 )
 
-            # Delete existing file(s) BEFORE uploading so the new upload gets the
-            # correct name. If the old file exists when we upload, the cloud
-            # auto-increments to "test(1).note" etc.
+            staging_name = staging_name_for(target_name)
+            await self._discard_stale_staging(staging_name)
+
             # Resolve the notebook's current folder so the upload writes back to
             # the same folder (cos/, know/), not a new copy in the root. New
             # notebooks default to the root Note folder.
             file_id, directory_id = await self._resolve_notebook_location(target_name)
+            local_bytes = Path(notebook_path).read_bytes()
+
+            # 1. Stage: the new bytes under the staging name, old copy untouched.
+            upload_info = await self._initiate_upload_with_recovery(
+                notebook_path, staging_name, directory_id=directory_id
+            )
+            if upload_info.get("_skip_s3") and file_id:
+                # E0310: the cloud already holds these exact bytes. When the
+                # old copy is that file, the replace is already done.
+                if await self._cloud_copy_matches(target_name, local_bytes):
+                    return True
+            if not upload_info.get("_skip_s3"):
+                await self._upload_to_s3(notebook_path, upload_info)
+            # Every API call takes a fresh XSRF token in the same breath
+            # (_api_call), so finish is never sent on a token that aged out
+            # across apply + PUT.
+            await self._finish_upload(
+                notebook_path, staging_name, upload_info, directory_id=directory_id
+            )
+
+            # 2. Verify: the staged copy reads back byte-identical.
+            await self._verify_cloud_copy(staging_name, local_bytes)
+
+            # 3. Swap: remove the old copy, put the verified bytes under the name.
             if file_id:
                 await self._delete_by_ids([file_id])
                 await self._wait_for_target_absent(target_name)
-
-            upload_info = await self._initiate_upload_with_recovery(
-                notebook_path, target_name, directory_id=directory_id
-            )
-
-            if not upload_info.get("_skip_s3"):
-                await self._upload_to_s3(notebook_path, upload_info)
-            await self._finish_upload(
-                notebook_path, target_name, upload_info, directory_id=directory_id
-            )
+            await self._rename_cloud_file(staging_name, target_name)
             await self._wait_for_stable_single_target(target_name)
 
             return True
@@ -466,29 +527,84 @@ class SupernoteUploader:
     _list_note_files = list_note_files
     _ensure_authenticated = ensure_authenticated
 
+    async def _fetch_csrf_token(self) -> Dict[str, Any]:
+        """``GET /api/csrf`` from the page: the token the next call must send.
+
+        The page must sit on the cloud origin first: a fresh page is
+        ``about:blank``, where a relative fetch has no origin and no cookies.
+        Returns ``{"status": <int>, "token": <str | None>}``.
+        """
+        if not self.page:
+            raise RuntimeError("Browser not started")
+        await self._ensure_cloud_origin()
+        result: Dict[str, Any] = await self.page.evaluate(
+            """
+            async () => {
+                const resp = await fetch('/api/csrf', {
+                    method: 'GET',
+                    credentials: 'include',
+                    signal: AbortSignal.timeout(%(fetch_timeout_ms)d),
+                });
+                const token = resp.headers.get('x-xsrf-token');
+                return {status: resp.status, token: token || null};
+            }
+        """
+            % {"fetch_timeout_ms": self.API_CALL_FETCH_TIMEOUT_MS}
+        )
+        return result  # type: ignore[return-value]
+
     async def _refresh_csrf_token(self) -> None:
-        """Reload the cloud app route so the browser session gets a fresh XSRF token.
+        """Prime the session with a live token (``GET /api/csrf``).
+
+        Calls do not rely on a stored token: ``_api_call`` takes a fresh one
+        per request. This is the start-of-session probe that lands the page
+        on the cloud origin and proves the session answers. Should the route
+        fail, fall back to reloading the app shell and waiting for the
+        XSRF-TOKEN cookie; a dead session surfaces as 401/403 on the next
+        call and goes through re-auth.
+        """
+
+        async def do_refresh() -> None:
+            if not self.page:
+                raise RuntimeError("Browser not started")
+            result = await self._fetch_csrf_token()
+            if result.get("status") == 200 and result.get("token"):
+                return
+            await self._reload_app_for_xsrf_cookie()
+
+        await self._retry_on_closed_target(do_refresh)
+
+    async def _ensure_cloud_origin(self) -> None:
+        """Land the page on the cloud origin when it is anywhere else.
+
+        Every API call is a same-origin fetch with the session cookies, so a
+        page that has not loaded the app yet (``about:blank`` after
+        ``new_page``) cannot make one.
+        """
+        if not self.page:
+            raise RuntimeError("Browser not started")
+        if not str(self.page.url or "").startswith(self.CLOUD_URL):
+            await self.page.goto(self.CLOUD_HOME_URL, wait_until="domcontentloaded")
+
+    async def _reload_app_for_xsrf_cookie(self) -> None:
+        """Fallback token source: reload the app shell and wait for the cookie.
 
         Uses ``domcontentloaded`` (not ``networkidle``) so the SPA's long-lived
         connections never stall the wait, then best-effort waits for the
         XSRF-TOKEN cookie. If the cookie never appears (e.g. an expired session),
         the API probe will return 401/403 and trigger re-auth.
         """
-
-        async def do_refresh() -> None:
-            if not self.page:
-                raise RuntimeError("Browser not started")
-            await self.page.goto(self.CLOUD_HOME_URL, wait_until="domcontentloaded")
-            try:
-                await self.page.wait_for_function(
-                    "() => document.cookie.split(';').some("
-                    "c => c.trim().startsWith('XSRF-TOKEN='))",
-                    timeout=10_000,
-                )
-            except PlaywrightTimeoutError:
-                pass  # no XSRF yet; the API probe + reauth handle it
-
-        await self._retry_on_closed_target(do_refresh)
+        if not self.page:
+            raise RuntimeError("Browser not started")
+        await self.page.goto(self.CLOUD_HOME_URL, wait_until="domcontentloaded")
+        try:
+            await self.page.wait_for_function(
+                "() => document.cookie.split(';').some("
+                "c => c.trim().startsWith('XSRF-TOKEN='))",
+                timeout=10_000,
+            )
+        except PlaywrightTimeoutError:
+            pass  # no XSRF yet; the API probe + reauth handle it
 
     async def _interactive_reauth(self) -> None:
         """Re-authenticate with Supernote Cloud, silently when credentials exist.
@@ -575,9 +691,20 @@ class SupernoteUploader:
                     const xsrfCookie = document.cookie.split(';')
                         .map(c => c.trim())
                         .find(c => c.startsWith('XSRF-TOKEN='));
-                    const xsrfToken = xsrfCookie
+                    const cookieToken = xsrfCookie
                         ? decodeURIComponent(xsrfCookie.split('=')[1])
                         : '';
+                    // The cloud rotates the XSRF token on every request, from
+                    // any client on the shared session, so a cookie read even a
+                    // second ago can be stale (CSRF_TOKEN_EXPIRED at finish,
+                    // 2026-12-07). Take a fresh token and send it in the same
+                    // breath.
+                    const csrf = await fetch('/api/csrf', {
+                        method: 'GET',
+                        credentials: 'include',
+                        signal: AbortSignal.timeout(%(fetch_timeout_ms)d),
+                    });
+                    const xsrfToken = csrf.headers.get('x-xsrf-token') || cookieToken;
 
                     const resp = await fetch(endpoint, {
                         method: 'POST',
@@ -604,9 +731,17 @@ class SupernoteUploader:
 
         async with self._cloud_api_lock():
             result = await self._retry_on_closed_target(do_call)
-            if self._is_csrf_expired_response(result):
-                await self._refresh_csrf_token()
+            attempt = 1
+            while (
+                self._is_csrf_expired_response(result)
+                and attempt < self.CSRF_RETRY_ATTEMPTS
+            ):
+                # Another client on the shared session can rotate the token
+                # between /api/csrf and the POST. Each attempt takes a fresh
+                # one; a 403 that outlasts the attempts is the caller's to raise.
+                await asyncio.sleep(self.CSRF_RETRY_BACKOFF_SECONDS * attempt)
                 result = await self._retry_on_closed_target(do_call)
+                attempt += 1
         return result  # type: ignore[return-value]
 
     @asynccontextmanager
@@ -738,12 +873,12 @@ class SupernoteUploader:
         for _ in range(10):
             if not await self._find_file_ids(target_name):
                 return
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(self.ABSENT_POLL_SECONDS)
         raise RuntimeError(f"{target_name} still exists after delete")
 
     async def _wait_for_stable_single_target(self, target_name: str) -> None:
         """Verify the upload settled as exactly one target and no generated siblings."""
-        await asyncio.sleep(3)
+        await asyncio.sleep(self.SETTLE_SECONDS)
         exact_ids = await self._find_file_ids(target_name)
         blocking_siblings = await self._find_blocking_sibling_names(target_name)
         if len(exact_ids) != 1 or blocking_siblings:
@@ -751,8 +886,127 @@ class SupernoteUploader:
                 "exact_count": len(exact_ids),
                 "blocking_siblings": blocking_siblings,
             }
+            hint = ""
+            parked = (
+                not exact_ids
+                and len(blocking_siblings) == 1
+                and "conflict" in blocking_siblings[0].casefold()
+            )
+            if parked:
+                hint = (
+                    f" The cloud parked the new copy as {blocking_siblings[0]}; its "
+                    f"bytes are the verified upload. Rename it to {target_name} (or "
+                    f"delete it and re-run); until then uploads of {target_name} "
+                    f"are refused."
+                )
             raise SupernoteUploadConflictError(
-                f"{target_name} did not settle as a single cloud notebook: {details}"
+                f"{target_name} did not settle as a single cloud notebook: "
+                f"{details}{hint}"
+            )
+
+    async def _discard_stale_staging(self, staging_name: str) -> None:
+        """Remove a staging copy a previous, interrupted replace left behind.
+
+        The staging name is this module's own (``staging_name_for``); nothing
+        else writes it, so any copy of it is a leftover and never his only
+        copy of anything. A copy younger than ``STALE_STAGING_SECONDS`` is
+        another process's replace in flight, though, and is left alone: the
+        upload refuses rather than race it.
+        """
+        stale_ids: list[str] = []
+        fresh_age: float | None = None
+        for entry in await self.list_note_files_recursive():
+            if entry.get("isFolder") != "N" or entry.get("fileName") != staging_name:
+                continue
+            updated_ms = int(entry.get("updateTime") or 0)
+            age = time.time() - updated_ms / 1000 if updated_ms else 0.0
+            if age >= self.STALE_STAGING_SECONDS:
+                stale_ids.append(str(entry["id"]))
+            else:
+                fresh_age = age if fresh_age is None else min(fresh_age, age)
+        if fresh_age is not None:
+            raise SupernoteUploadConflictError(
+                f"{staging_name} was updated {fresh_age:.0f}s ago: another upload "
+                f"of this notebook is in flight; not touching it"
+            )
+        if stale_ids:
+            await self._delete_by_ids(stale_ids)
+            await self._wait_for_target_absent(staging_name)
+
+    async def _cloud_copy_matches(self, target_name: str, local_bytes: bytes) -> bool:
+        """Return True when the cloud copy of target_name is byte-identical."""
+        try:
+            cloud_bytes = await self.download_notebook(target_name)
+        except RuntimeError:
+            return False
+        cloud_digest = hashlib.sha256(cloud_bytes).digest()
+        return cloud_digest == hashlib.sha256(local_bytes).digest()
+
+    async def _verify_cloud_copy(self, target_name: str, local_bytes: bytes) -> bool:
+        """Read a just-finished upload back and require it to match the local bytes.
+
+        Nothing is removed on the strength of a finish response alone: the
+        staged copy must download byte-identical first. The listing and the
+        download URL can lag the finish by a moment, so this polls a few times
+        before it declares the copy unverified.
+        """
+        local_digest = hashlib.sha256(local_bytes).hexdigest()
+        last_error: Exception | None = None
+        for attempt in range(self.VERIFY_ATTEMPTS):
+            try:
+                cloud_bytes = await self.download_notebook(target_name)
+            except RuntimeError as exc:
+                last_error = exc
+                cloud_bytes = None
+            if cloud_bytes is not None:
+                if hashlib.sha256(cloud_bytes).hexdigest() == local_digest:
+                    return True
+                last_error = RuntimeError(
+                    f"{target_name} uploaded {len(cloud_bytes)} bytes but local is "
+                    f"{len(local_bytes)}; the staged copy is not the local file"
+                )
+            if attempt + 1 < self.VERIFY_ATTEMPTS:
+                await asyncio.sleep(self.VERIFY_POLL_SECONDS)
+        raise RuntimeError(
+            f"{target_name} could not be read back after finish: {last_error}"
+        )
+
+    async def _rename_cloud_file(self, current_name: str, new_name: str) -> None:
+        """Rename a cloud file in place (``POST /api/file/rename``).
+
+        Same shape the cloud SPA sends: ``{newName, id}``. A sync in progress
+        (E0301) waits with the apply step's backoff; a name that already exists
+        (E0304) is an error, since the point of the rename is that it doesn't.
+        """
+        entry = await self._resolve_notebook_entry(current_name)
+        if entry is None:
+            raise RuntimeError(f"{current_name} not found in Note folder for rename")
+        file_id = str(entry["id"])
+
+        attempts = 0
+        while True:
+            attempts += 1
+            result = await self._api_call(
+                "/api/file/rename", {"newName": new_name, "id": file_id}
+            )
+            if result["status"] in (401, 403):
+                raise UploadAuthError(f"file/rename returned {result['status']}")
+            if result["status"] != 200 or not isinstance(result["body"], dict):
+                raise RuntimeError(
+                    f"file/rename failed ({result['status']}): {result['body']}"
+                )
+            body = result["body"]
+            if body.get("success"):
+                return
+            if body.get("errorCode") == "E0301":
+                if attempts >= 6:
+                    raise UploadSyncInProgressError(
+                        f"{current_name} still syncing; not renamed to {new_name}"
+                    )
+                await asyncio.sleep(min(2**attempts, 10))
+                continue
+            raise RuntimeError(
+                f"file/rename {current_name} -> {new_name} error: {body}"
             )
 
     async def _upload_to_s3(self, file_path: str, upload_info: Dict[str, Any]) -> None:
@@ -847,6 +1101,17 @@ def _upload_lock(target_name: str) -> asyncio.Lock:
         lock = asyncio.Lock()
         _UPLOAD_LOCKS[key] = lock
     return lock
+
+
+def staging_name_for(target_name: str) -> str:
+    """The cloud name a replace uploads under first.
+
+    ``<stem>.paia-uploading.note``: still a .note (the cloud renames within
+    the type), never one of his notebooks, and not a blocking sibling by the
+    cloud's own ``name(1).note`` rule.
+    """
+    stem = target_name.removesuffix(".note")
+    return f"{stem}.paia-uploading.note"
 
 
 def _is_blocking_sibling_name(file_name: str, target_stem: str) -> bool:

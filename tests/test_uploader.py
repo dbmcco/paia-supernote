@@ -3,9 +3,12 @@
 import asyncio
 import hashlib
 import json
-from contextlib import asynccontextmanager
+import time
+from contextlib import asynccontextmanager, contextmanager, ExitStack
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
+from urllib.parse import urlparse
 
 import pytest
 from playwright.async_api import (
@@ -20,7 +23,35 @@ from paia_supernote.uploader import (
     SupernoteUploader,
     UploadAuthError,
     UploadSyncInProgressError,
+    staging_name_for,
 )
+
+
+@contextmanager
+def replace_steps(uploader: SupernoteUploader, **overrides):
+    """Patch the replace flow's steps as no-ops, for tests that mock the steps.
+
+    The flow stages under a staging name, verifies the staged copy, swaps
+    (delete + rename) and settles; a test that cares about one step patches
+    that one and lets the rest be quiet.
+    """
+    quiet = {
+        "_ensure_authenticated": AsyncMock(),
+        "_find_blocking_sibling_names": AsyncMock(return_value=[]),
+        "_discard_stale_staging": AsyncMock(),
+        "_verify_cloud_copy": AsyncMock(return_value=True),
+        "_rename_cloud_file": AsyncMock(),
+        "_wait_for_target_absent": AsyncMock(),
+        "_wait_for_stable_single_target": AsyncMock(),
+    }
+    quiet.update(overrides)
+    with ExitStack() as stack:
+        yield SimpleNamespace(
+            **{
+                name: stack.enter_context(patch.object(uploader, name, new=mock))
+                for name, mock in quiet.items()
+            }
+        )
 
 
 @pytest.fixture
@@ -95,45 +126,33 @@ class TestSupernoteUploader:
             await uploader._finish_upload("/tmp/fake.note", "fake.note", upload_info)
 
     @pytest.mark.asyncio
-    async def test_upload_notebook_calls_three_step_flow(self, uploader):
+    async def test_upload_notebook_calls_three_step_flow(self, uploader, mock_note_file):
         """Test that upload_notebook calls the three-step upload flow."""
         uploader.page = Mock()
 
-        with (
-            patch.object(
-                uploader, "_ensure_authenticated", new_callable=AsyncMock
-            ) as mock_auth,
-            patch.object(
-                uploader, "_resolve_notebook_location", new_callable=AsyncMock, return_value=(None, ROOT_ID)
+        with replace_steps(
+            uploader,
+            _resolve_notebook_location=AsyncMock(return_value=(None, ROOT_ID)),
+            _initiate_upload=AsyncMock(
+                return_value={"uploadUrl": "https://s3.example.com/key"}
             ),
-            patch.object(
-                uploader,
-                "_find_blocking_sibling_names",
-                new_callable=AsyncMock,
-                return_value=[],
-            ) as mock_siblings,
-            patch.object(
-                uploader, "_initiate_upload", new_callable=AsyncMock
-            ) as mock_apply,
-            patch.object(uploader, "_upload_to_s3", new_callable=AsyncMock) as mock_s3,
-            patch.object(
-                uploader, "_finish_upload", new_callable=AsyncMock
-            ) as mock_finish,
-            patch.object(
-                uploader, "_wait_for_stable_single_target", new_callable=AsyncMock
-            ) as mock_verify,
-        ):
-
-            mock_apply.return_value = {"uploadUrl": "https://s3.example.com/key"}
-
-            result = await uploader.upload_notebook("/path/to/test.note", "Quick.note")
+            _upload_to_s3=AsyncMock(),
+            _finish_upload=AsyncMock(),
+        ) as steps:
+            result = await uploader.upload_notebook(mock_note_file, "Quick.note")
             assert result is True
-            mock_auth.assert_called_once()
-            mock_siblings.assert_awaited_once_with("Quick.note")
-            mock_apply.assert_called_once()
-            mock_s3.assert_called_once()
-            mock_finish.assert_called_once()
-            mock_verify.assert_awaited_once_with("Quick.note")
+            steps._ensure_authenticated.assert_awaited_once()
+            steps._find_blocking_sibling_names.assert_awaited_once_with("Quick.note")
+            steps._initiate_upload.assert_awaited_once()
+            steps._upload_to_s3.assert_awaited_once()
+            steps._finish_upload.assert_awaited_once()
+            steps._verify_cloud_copy.assert_awaited_once_with(
+                staging_name_for("Quick.note"), b"mock note file data"
+            )
+            steps._rename_cloud_file.assert_awaited_once_with(
+                staging_name_for("Quick.note"), "Quick.note"
+            )
+            steps._wait_for_stable_single_target.assert_awaited_once_with("Quick.note")
 
     @pytest.mark.asyncio
     async def test_upload_notebook_blocks_when_conflict_or_numbered_copy_exists(
@@ -206,8 +225,10 @@ class TestSupernoteUploader:
 
         mock_browser.new_context = AsyncMock(return_value=mock_context)
         mock_context.new_page = AsyncMock(return_value=mock_page)
+        mock_page.url = "about:blank"
         mock_page.goto = AsyncMock()
         mock_page.wait_for_function = AsyncMock()
+        mock_page.evaluate = AsyncMock(return_value={"status": 200, "token": "xsrf"})
 
         # Patch the session file path to use our mock
         uploader.SESSION_FILE = mock_session_file
@@ -223,55 +244,43 @@ class TestSupernoteUploader:
             mock_browser.new_context.assert_called_once_with(
                 storage_state=str(mock_session_file)
             )
+            # The page lands on the cloud origin once, then the token comes
+            # from the csrf route (no reload for the cookie)
             mock_page.goto.assert_awaited_once_with(
-                uploader.CLOUD_HOME_URL,
-                wait_until="domcontentloaded",
+                uploader.CLOUD_HOME_URL, wait_until="domcontentloaded"
             )
+            mock_page.wait_for_function.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_upload_flow_with_mocked_network(self, uploader, mock_note_file):
         """Test the complete upload flow with mocked network responses."""
-        # This test will fail initially because the methods are not implemented
-        # But describes the expected behavior when implemented
-
         uploader.page = Mock()
 
-        # Mock the network calls to return expected data
-        with (
-            patch.object(uploader, "_ensure_authenticated") as mock_auth,
-            patch.object(
-                uploader, "_resolve_notebook_location", new_callable=AsyncMock, return_value=(None, ROOT_ID)
+        with replace_steps(
+            uploader,
+            _resolve_notebook_location=AsyncMock(return_value=(None, ROOT_ID)),
+            _initiate_upload=AsyncMock(
+                return_value={
+                    "uploadUrl": "https://s3.amazonaws.com/bucket/key",
+                    "uploadId": "abc123",
+                    "headers": {"Authorization": "AWS4-HMAC-SHA256 ..."},
+                }
             ),
-            patch.object(
-                uploader,
-                "_find_blocking_sibling_names",
-                new_callable=AsyncMock,
-                return_value=[],
-            ),
-            patch.object(uploader, "_initiate_upload") as mock_apply,
-            patch.object(uploader, "_upload_to_s3") as mock_s3,
-            patch.object(uploader, "_finish_upload") as mock_finish,
-            patch.object(
-                uploader, "_wait_for_stable_single_target", new_callable=AsyncMock
-            ),
-        ):
-
-            mock_auth.return_value = None
-            mock_apply.return_value = {
-                "uploadUrl": "https://s3.amazonaws.com/bucket/key",
-                "uploadId": "abc123",
-                "headers": {"Authorization": "AWS4-HMAC-SHA256 ..."},
-            }
-            mock_s3.return_value = None
-            mock_finish.return_value = None
-
+            _upload_to_s3=AsyncMock(),
+            _finish_upload=AsyncMock(),
+        ) as steps:
             result = await uploader.upload_notebook(mock_note_file, "Quick.note")
 
             assert result is True
-            mock_auth.assert_called_once()
-            mock_apply.assert_called_once_with(mock_note_file, "Quick.note", ROOT_ID)
-            mock_s3.assert_called_once()
-            mock_finish.assert_called_once()
+            steps._ensure_authenticated.assert_awaited_once()
+            steps._initiate_upload.assert_awaited_once_with(
+                mock_note_file, staging_name_for("Quick.note"), ROOT_ID
+            )
+            steps._upload_to_s3.assert_awaited_once()
+            steps._finish_upload.assert_awaited_once()
+            steps._rename_cloud_file.assert_awaited_once_with(
+                staging_name_for("Quick.note"), "Quick.note"
+            )
 
     @pytest.mark.asyncio
     async def test_compute_file_md5(self, uploader, mock_note_file):
@@ -547,37 +556,21 @@ class TestSupernoteUploader:
                 raise UploadAuthError("Upload apply returned 401")
             return upload_info
 
-        with (
-            patch.object(uploader, "_ensure_authenticated", new_callable=AsyncMock),
-            patch.object(
-                uploader, "_resolve_notebook_location", new_callable=AsyncMock, return_value=(None, ROOT_ID)
-            ),
-            patch.object(
-                uploader,
-                "_find_blocking_sibling_names",
-                new_callable=AsyncMock,
-                return_value=[],
-            ),
-            patch.object(
-                uploader, "_initiate_upload", side_effect=mock_initiate
-            ) as mock_apply,
-            patch.object(
-                uploader, "_interactive_reauth", new_callable=AsyncMock
-            ) as mock_reauth,
-            patch.object(uploader, "_upload_to_s3", new_callable=AsyncMock),
-            patch.object(uploader, "_finish_upload", new_callable=AsyncMock),
-            patch.object(
-                uploader, "_wait_for_stable_single_target", new_callable=AsyncMock
-            ),
-        ):
-
+        with replace_steps(
+            uploader,
+            _resolve_notebook_location=AsyncMock(return_value=(None, ROOT_ID)),
+            _initiate_upload=AsyncMock(side_effect=mock_initiate),
+            _interactive_reauth=AsyncMock(),
+            _upload_to_s3=AsyncMock(),
+            _finish_upload=AsyncMock(),
+        ) as steps:
             result = await uploader.upload_notebook(mock_note_file, "Quick.note")
 
             assert result is True
             # Re-auth was triggered after the 401
-            mock_reauth.assert_called_once()
+            steps._interactive_reauth.assert_called_once()
             # _initiate_upload was called twice (first 401, then retry)
-            assert mock_apply.call_count == 2
+            assert steps._initiate_upload.await_count == 2
 
     @pytest.mark.asyncio
     async def test_initiate_upload_raises_upload_auth_error_on_401(
@@ -786,8 +779,16 @@ class TestSupernoteUploader:
         mock_reauth.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_api_call_refreshes_csrf_token_and_retries_once(self, uploader):
-        """_api_call should refresh the XSRF token and retry once on CSRF expiry."""
+    async def test_api_call_takes_a_fresh_token_per_call_and_retries_on_403(
+        self, uploader
+    ):
+        """Each call fetches /api/csrf then POSTs; a 403 is retried the same way.
+
+        2026-12-07: the cloud rotates the XSRF token on every request from any
+        client on the shared session, so the cookie the old code sent was stale
+        by finish. The old retry reloaded the page and re-sent that same stale
+        cookie.
+        """
         mock_page = Mock()
         mock_page.evaluate = AsyncMock(
             side_effect=[
@@ -802,16 +803,48 @@ class TestSupernoteUploader:
                 },
             ]
         )
+        mock_page.goto = AsyncMock()
         uploader.page = mock_page
 
-        with patch.object(
-            uploader, "_refresh_csrf_token", new_callable=AsyncMock
-        ) as mock_refresh:
-            result = await uploader._api_call("/api/file/list/query", {"pageNo": 1})
+        result = await uploader._api_call("/api/file/list/query", {"pageNo": 1})
 
         assert result == {"status": 200, "body": {"success": True}}
-        mock_refresh.assert_awaited_once()
         assert mock_page.evaluate.await_count == 2
+        for call in mock_page.evaluate.await_args_list:
+            script = call.args[0]
+            assert "fetch('/api/csrf'" in script
+            assert "csrf.headers.get('x-xsrf-token') || cookieToken" in script
+            assert script.index("/api/csrf") < script.index("fetch(endpoint")
+        mock_page.goto.assert_not_awaited()  # no reload-and-hope
+
+    @pytest.mark.asyncio
+    async def test_api_call_gives_up_after_bounded_403_retries(self, uploader):
+        """A 403 on every attempt is the caller's to raise (a dead session)."""
+        uploader.CSRF_RETRY_BACKOFF_SECONDS = 0
+        mock_page = Mock()
+        mock_page.evaluate = AsyncMock(
+            return_value={"status": 403, "body": '{"code":"CSRF_TOKEN_EXPIRED"}'}
+        )
+        uploader.page = mock_page
+
+        result = await uploader._api_call("/api/file/list/query", {"pageNo": 1})
+
+        assert result["status"] == 403
+        assert mock_page.evaluate.await_count == uploader.CSRF_RETRY_ATTEMPTS
+
+    @pytest.mark.asyncio
+    async def test_api_call_does_not_retry_a_401(self, uploader):
+        """401 is a dead session, not a rotated token: re-auth, not retry."""
+        mock_page = Mock()
+        mock_page.evaluate = AsyncMock(
+            return_value={"status": 401, "body": ""}
+        )
+        uploader.page = mock_page
+
+        result = await uploader._api_call("/api/file/list/query", {"pageNo": 1})
+
+        assert result["status"] == 401
+        assert mock_page.evaluate.await_count == 1
 
     @pytest.mark.asyncio
     async def test_api_call_is_wrapped_by_cloud_api_lock(self, uploader):
@@ -842,9 +875,48 @@ class TestSupernoteUploader:
         assert events == ["lock_enter", "evaluate", "lock_exit"]
 
     @pytest.mark.asyncio
-    async def test_refresh_csrf_token_uses_cloud_home_route(self, uploader):
-        """Refreshing auth lands on the Cloud route and waits for the XSRF cookie."""
+    async def test_refresh_csrf_token_prefers_the_csrf_route(self, uploader):
+        """A fresh token comes from GET /api/csrf (the SPA's source), no reload."""
         mock_page = Mock()
+        mock_page.url = "https://cloud.supernote.com/#/home"
+        mock_page.evaluate = AsyncMock(
+            return_value={"status": 200, "token": "fresh-token"}
+        )
+        mock_page.goto = AsyncMock()
+        uploader.page = mock_page
+
+        await uploader._refresh_csrf_token()
+
+        assert mock_page.evaluate.await_count == 1
+        assert "/api/csrf" in mock_page.evaluate.call_args.args[0]
+        assert "x-xsrf-token" in mock_page.evaluate.call_args.args[0]
+        mock_page.goto.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_refresh_csrf_token_lands_on_the_cloud_origin_first(self, uploader):
+        """A fresh page is about:blank: no origin, no cookies. Land before fetching."""
+        mock_page = Mock()
+        mock_page.url = "about:blank"
+        mock_page.evaluate = AsyncMock(
+            return_value={"status": 200, "token": "fresh-token"}
+        )
+        mock_page.goto = AsyncMock()
+        uploader.page = mock_page
+
+        await uploader._refresh_csrf_token()
+
+        mock_page.goto.assert_awaited_once_with(
+            "https://cloud.supernote.com/#/home",
+            wait_until="domcontentloaded",
+        )
+        assert mock_page.evaluate.await_count == 1
+
+    @pytest.mark.asyncio
+    async def test_refresh_csrf_token_falls_back_to_the_app_route(self, uploader):
+        """Without a token from the csrf route, reload the shell for the cookie."""
+        mock_page = Mock()
+        mock_page.url = "https://cloud.supernote.com/#/home"
+        mock_page.evaluate = AsyncMock(return_value={"status": 403, "token": None})
         mock_page.goto = AsyncMock()
         mock_page.wait_for_function = AsyncMock()
         uploader.page = mock_page
@@ -971,53 +1043,45 @@ class TestFolderSupport:
         self, uploader, mock_note_file
     ):
         uploader.page = Mock()
-        with (
-            patch.object(uploader, "_ensure_authenticated", new_callable=AsyncMock),
-            patch.object(
-                uploader, "_find_blocking_sibling_names", new_callable=AsyncMock, return_value=[]
+        order: list[str] = []
+        with replace_steps(
+            uploader,
+            _resolve_notebook_location=AsyncMock(return_value=("lfw-1", COS_ID)),
+            _delete_by_ids=AsyncMock(side_effect=lambda ids: order.append("delete")),
+            _initiate_upload_with_recovery=AsyncMock(return_value={}),
+            _upload_to_s3=AsyncMock(),
+            _finish_upload=AsyncMock(),
+            _verify_cloud_copy=AsyncMock(
+                return_value=True, side_effect=lambda *a: order.append("verify")
             ),
-            patch.object(
-                uploader, "_resolve_notebook_location", new_callable=AsyncMock, return_value=("lfw-1", COS_ID)
+            _rename_cloud_file=AsyncMock(
+                side_effect=lambda *a: order.append("rename")
             ),
-            patch.object(uploader, "_delete_by_ids", new_callable=AsyncMock) as mock_del,
-            patch.object(uploader, "_wait_for_target_absent", new_callable=AsyncMock),
-            patch.object(
-                uploader, "_initiate_upload_with_recovery", new_callable=AsyncMock, return_value={}
-            ) as mock_apply,
-            patch.object(uploader, "_upload_to_s3", new_callable=AsyncMock),
-            patch.object(uploader, "_finish_upload", new_callable=AsyncMock) as mock_finish,
-            patch.object(uploader, "_wait_for_stable_single_target", new_callable=AsyncMock),
-        ):
+        ) as steps:
             result = await uploader.upload_notebook(mock_note_file, "LFW.note")
             assert result is True
-            mock_del.assert_awaited_once_with(["lfw-1"])  # deletes the cos/ copy by id
-            _, apply_kwargs = mock_apply.call_args
+            steps._delete_by_ids.assert_awaited_once_with(["lfw-1"])  # the cos/ copy by id
+            _, apply_kwargs = steps._initiate_upload_with_recovery.call_args
             assert apply_kwargs.get("directory_id") == COS_ID
-            _, finish_kwargs = mock_finish.call_args
+            _, finish_kwargs = steps._finish_upload.call_args
             assert finish_kwargs.get("directory_id") == COS_ID
+            # the old copy goes only once the staged copy is verified, then the name
+            assert order == ["verify", "delete", "rename"]
 
     @pytest.mark.asyncio
     async def test_upload_new_notebook_defaults_to_root_folder(self, uploader, mock_note_file):
         uploader.page = Mock()
-        with (
-            patch.object(uploader, "_ensure_authenticated", new_callable=AsyncMock),
-            patch.object(
-                uploader, "_find_blocking_sibling_names", new_callable=AsyncMock, return_value=[]
-            ),
-            patch.object(
-                uploader, "_resolve_notebook_location", new_callable=AsyncMock, return_value=(None, ROOT_ID)
-            ),
-            patch.object(uploader, "_delete_by_ids", new_callable=AsyncMock) as mock_del,
-            patch.object(
-                uploader, "_initiate_upload_with_recovery", new_callable=AsyncMock, return_value={}
-            ) as mock_apply,
-            patch.object(uploader, "_upload_to_s3", new_callable=AsyncMock),
-            patch.object(uploader, "_finish_upload", new_callable=AsyncMock) as mock_finish,
-            patch.object(uploader, "_wait_for_stable_single_target", new_callable=AsyncMock),
-        ):
+        with replace_steps(
+            uploader,
+            _resolve_notebook_location=AsyncMock(return_value=(None, ROOT_ID)),
+            _delete_by_ids=AsyncMock(),
+            _initiate_upload_with_recovery=AsyncMock(return_value={}),
+            _upload_to_s3=AsyncMock(),
+            _finish_upload=AsyncMock(),
+        ) as steps:
             await uploader.upload_notebook(mock_note_file, "NewBook.note")
-            mock_del.assert_not_awaited()  # nothing existing to delete
-            _, apply_kwargs = mock_apply.call_args
+            steps._delete_by_ids.assert_not_awaited()  # nothing existing to delete
+            _, apply_kwargs = steps._initiate_upload_with_recovery.call_args
             assert apply_kwargs.get("directory_id") == ROOT_ID
 
 
@@ -1102,3 +1166,413 @@ class TestStopTeardown:
         handle.stop.assert_awaited_once()
         proc.kill.assert_called_once()
         assert uploader._playwright is None
+
+
+class _FakeResponse:
+    def __init__(self, content: bytes = b"") -> None:
+        self.content = content
+
+    def raise_for_status(self) -> None:
+        return None
+
+
+class FakeHttpClient:
+    """Stands in for httpx.AsyncClient: the S3 PUT stores bytes, a GET returns them."""
+
+    def __init__(self, cloud: "FakeCloud") -> None:
+        self._cloud = cloud
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    async def put(self, url, content=b"", headers=None, timeout=None):
+        stored = self._cloud.put_override or bytes(content)
+        self._cloud.s3[urlparse(url).path.lstrip("/")] = stored
+        self._cloud.events.append("s3-put")
+        return _FakeResponse()
+
+    async def get(self, url, timeout=None):
+        record = self._cloud.records[url.rsplit("/", 1)[-1]]
+        return _FakeResponse(record["bytes"])
+
+
+class FakeCloud:
+    """An in-memory Supernote Cloud behind the uploader's real ``_api_call`` boundary.
+
+    Records come into being only through ``upload/finish`` (as on the real
+    cloud); ``apply`` hands out an S3 slot; ``delete`` removes records by id;
+    ``rename`` changes a record's name and refuses a duplicate with E0304.
+    ``events`` is the order of cloud calls (and the S3 PUT) for order asserts.
+    """
+
+    def __init__(
+        self,
+        files: dict[str, bytes] | None = None,
+        subfolders: dict[str, dict[str, bytes]] | None = None,
+    ) -> None:
+        self.root = SupernoteUploader.NOTE_FOLDER_ID
+        self.records: dict[str, dict] = {}
+        self.s3: dict[str, bytes] = {}
+        self.calls: list[tuple[str, dict]] = []
+        self.events: list[str] = []
+        self.fail_next_finish: dict | None = None
+        self.fail_rename: dict | None = None
+        self.rename_divert: tuple[str, str] | None = None
+        self.put_override: bytes | None = None
+        self.folders: dict[str, str] = {}
+        self._next_id = 0
+        for name, data in (files or {}).items():
+            self._record(name, self.root, data)
+        for folder_name, members in (subfolders or {}).items():
+            self._next_id += 1
+            folder_id = f"folder-{self._next_id}"
+            self.folders[folder_id] = folder_name
+            for name, data in members.items():
+                self._record(name, folder_id, data)
+
+    def _record(self, name: str, directory_id: str, data: bytes) -> dict:
+        self._next_id += 1
+        record = {
+            "id": str(self._next_id),
+            "fileName": name,
+            "directoryId": directory_id,
+            "bytes": data,
+            "key": f"inner/{name}",
+            # Pre-existing files read as an hour old; a test sets a fresh
+            # updateTime on purpose when it wants an in-flight staging copy.
+            "updateTime": int((time.time() - 3600) * 1000),
+        }
+        self.s3[record["key"]] = data
+        self.records[record["id"]] = record
+        return record
+
+    def names(self) -> list[str]:
+        return sorted(r["fileName"] for r in self.records.values())
+
+    def bytes_of(self, name: str) -> bytes | None:
+        for record in self.records.values():
+            if record["fileName"] == name:
+                return record["bytes"]
+        return None
+
+    def endpoints(self) -> list[str]:
+        return [endpoint for endpoint, _ in self.calls]
+
+    async def api_call(self, endpoint: str, body: dict) -> dict:
+        self.calls.append((endpoint, dict(body)))
+        self.events.append(endpoint)
+        if endpoint == "/api/file/list/query":
+            entries = [
+                {
+                    "id": r["id"],
+                    "fileName": r["fileName"],
+                    "isFolder": "N",
+                    "updateTime": r["updateTime"],
+                }
+                for r in self.records.values()
+                if r["directoryId"] == body["directoryId"]
+            ]
+            entries += [
+                {"id": folder_id, "fileName": name, "isFolder": "Y"}
+                for folder_id, name in self.folders.items()
+                if body["directoryId"] == self.root
+            ]
+            return {"status": 200, "body": {"userFileVOList": entries}}
+        if endpoint == "/api/file/upload/apply":
+            key = f"inner/{body['fileName']}"
+            existing = next(
+                (
+                    s3_key
+                    for s3_key, data in self.s3.items()
+                    if hashlib.md5(data).hexdigest() == body["md5"]
+                ),
+                None,
+            )
+            if existing is not None:
+                # E0310: identical bytes already held; finish links that key.
+                return {
+                    "status": 200,
+                    "body": {"success": False, "errorCode": "E0310", "url": existing},
+                }
+            return {
+                "status": 200,
+                "body": {
+                    "success": True,
+                    "url": f"https://s3.example.com/{key}",
+                    "s3Authorization": "auth",
+                    "xamzDate": "date",
+                    "fileServer": "2",
+                },
+            }
+        if endpoint == "/api/file/upload/finish":
+            if self.fail_next_finish is not None:
+                failure, self.fail_next_finish = self.fail_next_finish, None
+                return failure
+            data = self.s3[body["innerName"]]
+            self._record(body["fileName"], body["directoryId"], data)
+            return {"status": 200, "body": {"success": True}}
+        if endpoint == "/api/file/delete":
+            for file_id in body["idList"]:
+                self.records.pop(file_id, None)
+            return {"status": 200, "body": {"success": True}}
+        if endpoint == "/api/file/rename":
+            if self.fail_rename is not None:
+                failure, self.fail_rename = self.fail_rename, None
+                return failure
+            record = self.records[body["id"]]
+            clash = any(
+                r["fileName"] == body["newName"]
+                and r["directoryId"] == record["directoryId"]
+                for r in self.records.values()
+            )
+            if clash:
+                return {"status": 200, "body": {"success": False, "errorCode": "E0304"}}
+            record["fileName"] = body["newName"]
+            if self.rename_divert and body["newName"] == self.rename_divert[0]:
+                # the cloud's own conflict rule: the file lands under a
+                # NAME_CONFLICT_<stamp>.note instead of the requested name
+                record["fileName"] = self.rename_divert[1]
+            return {"status": 200, "body": {"success": True}}
+        if endpoint == "/api/file/download/url":
+            return {"status": 200, "body": {"url": f"fake://download/{body['id']}"}}
+        raise AssertionError(f"unexpected endpoint {endpoint}")
+
+
+class TestUploadNeverLeavesZeroCopies:
+    """2026-12-07: the uploader deleted the cloud notebook before finish linked
+    the new file; a 403 at finish left no Mgmt.note at all. The cloud must
+    hold a copy at every point of the replace."""
+
+    @staticmethod
+    def _no_waits(uploader: SupernoteUploader) -> None:
+        uploader.SETTLE_SECONDS = 0
+        uploader.ABSENT_POLL_SECONDS = 0
+        uploader.VERIFY_POLL_SECONDS = 0
+
+    def _wired(self, uploader: SupernoteUploader, cloud: FakeCloud):
+        self._no_waits(uploader)
+        uploader.page = Mock()
+        return (
+            patch.object(uploader, "_ensure_authenticated", new_callable=AsyncMock),
+            patch.object(uploader, "_api_call", new=cloud.api_call),
+            patch(
+                "paia_supernote.uploader.httpx.AsyncClient",
+                new=lambda: FakeHttpClient(cloud),
+            ),
+        )
+
+    @pytest.mark.asyncio
+    async def test_failed_finish_leaves_the_old_notebook_in_the_cloud(
+        self, uploader, tmp_path
+    ):
+        cloud = FakeCloud({"Mgmt.note": b"old-mgmt-bytes"})
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+        cloud.fail_next_finish = {
+            "status": 403,
+            "body": '{"code":"CSRF_TOKEN_EXPIRED"}',
+        }
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            with pytest.raises(RuntimeError, match="finish"):
+                await uploader.upload_notebook(str(local), "Mgmt.note")
+
+        assert cloud.names() == ["Mgmt.note"]
+        assert cloud.bytes_of("Mgmt.note") == b"old-mgmt-bytes"
+        assert "/api/file/delete" not in cloud.endpoints()
+
+    @pytest.mark.asyncio
+    async def test_replace_stages_verifies_then_swaps(self, uploader, tmp_path):
+        """One Mgmt.note at the end with the new bytes, nothing staged left over."""
+        cloud = FakeCloud({"Mgmt.note": b"old-mgmt-bytes"})
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+        staging = staging_name_for("Mgmt.note")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            assert await uploader.upload_notebook(str(local), "Mgmt.note") is True
+
+        assert cloud.names() == ["Mgmt.note"]
+        assert cloud.bytes_of("Mgmt.note") == b"new-mgmt-bytes"
+        order = cloud.endpoints()
+        assert (
+            order.index("/api/file/upload/finish")
+            < order.index("/api/file/download/url")
+            < order.index("/api/file/delete")
+            < order.index("/api/file/rename")
+        )
+        # apply and finish were for the staging name, never the real one
+        for endpoint, body in cloud.calls:
+            if endpoint in ("/api/file/upload/apply", "/api/file/upload/finish"):
+                assert body["fileName"] == staging
+        rename_body = next(b for e, b in cloud.calls if e == "/api/file/rename")
+        assert rename_body["newName"] == "Mgmt.note"
+
+    @pytest.mark.asyncio
+    async def test_failed_rename_after_delete_leaves_the_verified_staged_copy(
+        self, uploader, tmp_path
+    ):
+        """Between the delete and the rename the cloud still holds the new bytes."""
+        staging = staging_name_for("Mgmt.note")
+        cloud = FakeCloud({"Mgmt.note": b"old-mgmt-bytes"})
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+        cloud.fail_rename = {"status": 200, "body": {"success": False, "errorCode": "E0304"}}
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            with pytest.raises(RuntimeError, match="paia-uploading"):
+                await uploader.upload_notebook(str(local), "Mgmt.note")
+
+        assert cloud.names() == [staging]
+        assert cloud.bytes_of(staging) == b"new-mgmt-bytes"
+
+    @pytest.mark.asyncio
+    async def test_stale_staging_from_an_interrupted_replace_is_discarded(
+        self, uploader, tmp_path
+    ):
+        """A leftover staging copy is removed first; it is never his only copy."""
+        staging = staging_name_for("Mgmt.note")
+        cloud = FakeCloud(
+            {"Mgmt.note": b"old-mgmt-bytes", staging: b"half-done-bytes"}
+        )
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            assert await uploader.upload_notebook(str(local), "Mgmt.note") is True
+
+        assert cloud.names() == ["Mgmt.note"]
+        assert cloud.bytes_of("Mgmt.note") == b"new-mgmt-bytes"
+        deletes = [b for e, b in cloud.calls if e == "/api/file/delete"]
+        assert [b["idList"] for b in deletes] == [["2"], ["1"]]
+
+    @pytest.mark.asyncio
+    async def test_staged_copy_that_reads_back_different_leaves_the_old_copy(
+        self, uploader, tmp_path
+    ):
+        """A finish response is not proof: the read-back must match the local file."""
+        cloud = FakeCloud({"Mgmt.note": b"old-mgmt-bytes"})
+        cloud.put_override = b"truncated-on-the-way"
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            with pytest.raises(RuntimeError, match="not the local file"):
+                await uploader.upload_notebook(str(local), "Mgmt.note")
+
+        assert cloud.names() == ["Mgmt.note", staging_name_for("Mgmt.note")]
+        assert cloud.bytes_of("Mgmt.note") == b"old-mgmt-bytes"
+        assert "/api/file/delete" not in cloud.endpoints()
+
+    @pytest.mark.asyncio
+    async def test_rename_diverted_to_a_conflict_copy_fails_closed_with_the_recipe(
+        self, uploader, tmp_path
+    ):
+        """Seen live once (2026-12-07): the cloud parks the renamed copy as
+        NAME_CONFLICT_<stamp>. The new bytes are safe under that name; the
+        upload says so and how to finish the swap."""
+        parked = "Mgmt_CONFLICT_20261207075606346.note"
+        cloud = FakeCloud({"Mgmt.note": b"old-mgmt-bytes"})
+        cloud.rename_divert = ("Mgmt.note", parked)
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            with pytest.raises(SupernoteUploadConflictError, match="parked the new copy as") as exc:
+                await uploader.upload_notebook(str(local), "Mgmt.note")
+
+        assert parked in str(exc.value)
+        assert "Rename it to Mgmt.note" in str(exc.value)
+        assert cloud.names() == [parked]
+        assert cloud.bytes_of(parked) == b"new-mgmt-bytes"
+
+    @pytest.mark.asyncio
+    async def test_fresh_staging_copy_means_another_upload_is_in_flight(
+        self, uploader, tmp_path
+    ):
+        """The upload lock is per-process: a seconds-old staging copy is someone
+        else's upload in flight and is left alone; the upload refuses."""
+        staging = staging_name_for("Mgmt.note")
+        cloud = FakeCloud({"Mgmt.note": b"old-mgmt-bytes", staging: b"in-flight"})
+        cloud.records["2"]["updateTime"] = int(time.time() * 1000) - 5_000
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            with pytest.raises(SupernoteUploadConflictError, match="in flight"):
+                await uploader.upload_notebook(str(local), "Mgmt.note")
+
+        assert cloud.names() == ["Mgmt.note", staging]
+        assert cloud.bytes_of(staging) == b"in-flight"
+        assert "/api/file/delete" not in cloud.endpoints()
+        assert "/api/file/upload/apply" not in cloud.endpoints()
+
+    @pytest.mark.asyncio
+    async def test_identical_bytes_already_in_place_upload_nothing(
+        self, uploader, tmp_path
+    ):
+        """E0310 with the old copy already byte-identical: the replace is done."""
+        cloud = FakeCloud({"Mgmt.note": b"same-bytes"})
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"same-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            assert await uploader.upload_notebook(str(local), "Mgmt.note") is True
+
+        endpoints = cloud.endpoints()
+        assert "/api/file/download/url" in endpoints  # it checked, not assumed
+        for untouched in ("/api/file/upload/finish", "/api/file/delete", "/api/file/rename"):
+            assert untouched not in endpoints
+        assert cloud.names() == ["Mgmt.note"]
+
+    @pytest.mark.asyncio
+    async def test_new_notebook_is_staged_verified_and_renamed_into_place(
+        self, uploader, tmp_path
+    ):
+        cloud = FakeCloud()
+        local = tmp_path / "PaiaTest.note"
+        local.write_bytes(b"fresh-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            assert await uploader.upload_notebook(str(local), "PaiaTest.note") is True
+
+        assert cloud.names() == ["PaiaTest.note"]
+        assert cloud.bytes_of("PaiaTest.note") == b"fresh-bytes"
+        endpoints = cloud.endpoints()
+        assert "/api/file/delete" not in endpoints
+        assert "/api/file/rename" in endpoints
+
+    @pytest.mark.asyncio
+    async def test_subfolder_replace_stages_and_renames_in_that_folder(
+        self, uploader, tmp_path
+    ):
+        cloud = FakeCloud(subfolders={"cos": {"LFW.note": b"old-lfw"}})
+        local = tmp_path / "LFW.note"
+        local.write_bytes(b"new-lfw")
+        staging = staging_name_for("LFW.note")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            assert await uploader.upload_notebook(str(local), "LFW.note") is True
+
+        assert cloud.names() == ["LFW.note"]
+        assert cloud.bytes_of("LFW.note") == b"new-lfw"
+        staged_at = next(
+            r["directoryId"] for r in cloud.records.values() if r["fileName"] == "LFW.note"
+        )
+        assert staged_at in cloud.folders  # still in cos/, not a root copy
+        apply_body = next(b for e, b in cloud.calls if e == "/api/file/upload/apply")
+        assert apply_body["fileName"] == staging
+        assert apply_body["directoryId"] == staged_at
