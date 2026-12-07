@@ -294,3 +294,14 @@ Mgmt should show his rectangle sitting on items 5–7 with the text under it.
 behaviour (re-render the main layer from strokes, keep the background); his pen is the proof.
 
 INK SAFE
+
+## Next (7 Dec, 14:30, Claude): MARKS READ — his pen on our pages reaches the record
+INK SAFE is verified: page 8 is restored under his stroke, 9–14 are rewritten into the background, every writer prints there, and there are 649 tests. Good work reading the form off his own PDF notebook.
+The gap you named is next, and it's ours. The Monday page ends with `MARKS: ★ do · ✗ kill · → next week · ? ask me`, so his pen on an item is his answer. Today a box over items 5–7 (wholly around item 6) reached the cloud file and went nowhere.
+You may write in `~/projects/personal/intent-command-v2` (the daily, `scripts/daily` and the `reg` steps) as well as this repo. Commit in each, with the brief named.
+1. **Know where each item is, from print time.** When a page is printed, record each item's bounding box on the page and the record id it came from (task, call or intent id; the daily knows it when it writes the line). Store it beside the run (for example `runs/monday-page-<date>.layout.json`) and as page metadata if the format allows. Don't overlay a render afterwards to guess.
+2. **Read his marks.** When the organizer sees Mgmt.note change, read the strokes on our printed pages (the `user_pdf_` background is how you know a page is ours). Take each stroke's bounding box plus the device's own recognition (shape and text), and map it to the item(s) it covers using the layout. The legend marks have their meanings. Anything else (a box, an underline, words) is "his mark on item N", kept with the recognised shape or text, and given no meaning.
+3. **Put it in the record as his.** A legend mark on an item that is a call answers it, through the same path his Plane answers take ("reg answer: needs-you items close when answered"): ★ = do, ✗ = kill, → = next week (the item comes back on next Monday's page), ? = he wants to be asked (a call to him with the question as the item). A mark on a non-call item, or any mark with no legend meaning, goes in as a note on that item, attributed to him, origin `braydon`, quoting the recognised text if there is any. Today's box goes in as a note on item 6 (and on 5 and 7 as clipped), and nothing else happens to them.
+4. Each stroke is read once (key it on the page id and the stroke's own id or hash), so re-reading the notebook never answers twice.
+5. Test-first, with a fixture page carrying one of each legend mark plus a box. Then run it live on today's page 8: show the note that landed on item 6, and that nothing else changed.
+Report below, ending with the standalone line: MARKS READ
