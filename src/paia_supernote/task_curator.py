@@ -187,8 +187,10 @@ class TaskCurator:
         tasks.note: replace page 0, clear pages 1-3
         Quick.note: replace page 18
         """
-        import supernotelib.manipulator as sn_manip
-        import supernotelib.parser as sn_parser
+        from .notebook_serializer import (
+            load_notebook_preserving,
+            reconstruct_preserving,
+        )
 
         from .notebook_writer import clear_recognition_metadata
 
@@ -196,7 +198,10 @@ class TaskCurator:
         try:
             os.write(fd, notebook_bytes)
             os.close(fd)
-            nb = sn_parser.load_notebook(path)
+            # The preserving pair reads every page's sections (strokes, recognition,
+            # links, id table) and writes them back at fresh offsets; the stock
+            # load+reconstruct left them dangling and a Quick.note rewrite lost them.
+            nb = load_notebook_preserving(path)
 
             n_existing = nb.get_total_pages()
 
@@ -235,7 +240,7 @@ class TaskCurator:
                             page_number=TASK_PAGE_START + 1,
                         )
 
-            notebook_bytes = sn_manip.reconstruct(nb)
+            notebook_bytes = reconstruct_preserving(nb)
         finally:
             os.unlink(path)
 

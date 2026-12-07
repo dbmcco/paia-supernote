@@ -105,3 +105,43 @@ async def test_task_curator_emits_checkbox_completed_events():
         notebook="Quick",
         page=0
     )
+
+
+@pytest.mark.asyncio
+async def test_quick_note_rewrite_keeps_every_other_pages_sections(tmp_path):
+    """The curator replaces page 18 of Quick.note, a notebook of his handwriting. The
+    stock load+reconstruct it used left every other page's section offsets dangling
+    (the 7 Dec 2026 morning's finding: recognition, links and id table lost on the
+    way back). The preserving pair keeps them; this test fails on the stock path."""
+    import copy
+
+    from PIL import Image
+
+    from paia_supernote import ratta_rle
+    from paia_supernote.notebook_serializer import (
+        load_notebook_preserving,
+        reconstruct_preserving,
+    )
+    from tests.notebook_probe import FIXTURE, page_sections
+
+    src = load_notebook_preserving(str(FIXTURE))
+    while src.get_total_pages() < 20:
+        dup = copy.deepcopy(src.get_page(src.get_total_pages() - 1))
+        dup.metadata["PAGEID"] = f"PAGE{src.get_total_pages():028d}"
+        src.pages.append(dup)
+        src.metadata.pages.append(dup.metadata)
+    quick = tmp_path / "quick.note"
+    quick.write_bytes(reconstruct_preserving(src))
+    before = page_sections(quick)
+    assert before[0]["TOTALPATH"] and before[0]["EXTERNALLINKINFO"]
+
+    rendered = ratta_rle.encode(Image.new("L", (1404, 1872), 255))
+    out = await TaskCurator()._replace_task_pages(quick.read_bytes(), rendered, "Quick")
+    rewritten = tmp_path / "rewritten.note"
+    rewritten.write_bytes(out)
+
+    after = page_sections(rewritten)
+    assert len(after) == 20
+    kept = [i for i in range(20) if i != 18]
+    lost = [i for i in kept if after[i] != before[i]]
+    assert not lost, f"pages whose sections changed: {lost}"
