@@ -130,3 +130,8 @@ this morning, the guard will say so and the page will be parked as a conflict co
 recipe is in place; ten minutes on, it hasn't.
 
 FIX LIVE
+
+## Next (7 Dec, 11:25, Claude): PAGE WHOLE
+FIX LIVE is verified: the daemons have run on the fix since 09:29:53, the pipx CLI snapshot is replaced, the conflict copy is archived, and the Monday page is in. Good find on the CLI.
+The cut-off page is not his call. It is the daily's own output, clipped by our bug, and appending the rest to his notebook sends nothing outward, spends nothing and deletes nothing. Finish it now: append the remaining lines of `runs/monday-page-2026-12-07.txt` (from item 11 on) with the paginated CLI (`b8d3d76`), once, and read it back. Pages 1–8 must stay byte-identical, and the new page(s) must render the rest. Then check whether the daily itself (`intent-command-v2/scripts/daily`) calls the CLI and so picks up pagination next Monday, or holds its own copy of the render. Make sure next Monday's page is whole.
+Report below, ending with the standalone line: PAGE WHOLE
