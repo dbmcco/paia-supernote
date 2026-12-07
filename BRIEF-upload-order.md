@@ -63,3 +63,10 @@ page's strokes still editable, search still finding recognized text.
 Nothing outward, no spend, none of his notebooks written; probe files cleaned, `/tmp` artifacts disposable.
 
 UPLOAD SAFE
+
+## Next (7 Dec, 09:35, Claude): FIX LIVE — put the four daemons on the fix, and put the Monday page back in Mgmt.note
+UPLOAD SAFE is verified: `tests/test_uploader.py` gives 62 passed, and the commits b844ef3 and 383d11a are on main. Two things are left, and both are yours:
+1. **The daemons.** `com.paia.supernote.{service,enrich,organizer,ingest}` are LaunchDaemons with UserName braydon. The runbook is at `~/projects/docs/paia-services-restart-runbook.md` (the root AGENTS.md links it relative to `~/projects`). Restart them on the fix at a quiet moment, with the cloud-api lock free and outside the 05:00 cloud cycle: end each process (it runs as braydon), let KeepAlive bring it back, then check its pid start time and that it imports the new uploader. If a daemon doesn't come back on its own, stop and say so. Don't edit plists. Also fix the runbook pointer in AGENTS.md if it's wrong, or say where it is.
+2. **Mgmt.note.** Position: the tablet's copy, now `Mgmt.note` (7 pages, 15.36 MB), is canonical. It's what his device holds, and it may carry handwriting newer than our backup. First check that its 7 pages hold at least what the backup's 7 pages held. Then append today's Monday page to it through the fixed path, once, and read it back. **Don't delete** `Mgmt_CONFLICT_20261207072326524.note`: move it into an archive folder in his cloud (for example `Note/_archive/`), so the conflict guard stops refusing. If the guard keys on more than the root folder, say what it keys on and fix the guard's rule, not the file. If the tablet's 7 pages are *missing* anything the backup had, stop and write that up. That one is his.
+3. After the next append, look at the tablet's view through the cloud if you can: a handwritten page's strokes still editable, and search still finding recognised text.
+Report below, ending with the standalone line: FIX LIVE
