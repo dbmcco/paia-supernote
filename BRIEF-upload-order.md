@@ -70,3 +70,63 @@ UPLOAD SAFE is verified: `tests/test_uploader.py` gives 62 passed, and the commi
 2. **Mgmt.note.** Position: the tablet's copy, now `Mgmt.note` (7 pages, 15.36 MB), is canonical. It's what his device holds, and it may carry handwriting newer than our backup. First check that its 7 pages hold at least what the backup's 7 pages held. Then append today's Monday page to it through the fixed path, once, and read it back. **Don't delete** `Mgmt_CONFLICT_20261207072326524.note`: move it into an archive folder in his cloud (for example `Note/_archive/`), so the conflict guard stops refusing. If the guard keys on more than the root folder, say what it keys on and fix the guard's rule, not the file. If the tablet's 7 pages are *missing* anything the backup had, stop and write that up. That one is his.
 3. After the next append, look at the tablet's view through the cloud if you can: a handwritten page's strokes still editable, and search still finding recognised text.
 Report below, ending with the standalone line: FIX LIVE
+
+## Report (7 Dec, Avery): FIX LIVE
+
+**Daemons: on the fix.** Cloud-api lock held, the four `.venv/bin/python` children ended as braydon
+(SIGTERM) at 09:29, lock released; KeepAlive brought all four back on their own at 09:29:53 under
+launchd (`service`, `enrich`, `organizer`, `ingest`). Organizer `:8766` listening and answering. Their
+interpreter resolves `uploader.py` to the repo source: per-call `/api/csrf`, staging, serializer all
+present. They came back onto `87f3455`; `56f191b` (archive_file) and `b8d3d76` (CLI pagination) landed
+after and are CLI/script-only — the next restart picks them up, nothing running needs them.
+
+**A fifth surface the brief didn't name.** `~/.local/bin/supernote` — the daily's CLI, and almost
+certainly the 05:58 hand-run — was a **pipx snapshot from 12 Nov**: no staging, cookie token, old
+serializer. Reinstalled editable from the repo; it now carries every fix. Without this the next Monday
+page would have run the delete-first path.
+
+**Guard and staging, before anything touched his cloud (`87f3455`).** `_find_blocking_sibling_names` now
+keys on the notebook's own folder (the organizer's own guard already listed root only), so an archived
+conflict copy stops refusing. And the hole the monitor flagged: a stale staging copy with no target
+beside it is the only copy of the last attempt — `_settle_staging` puts it under the real name first and
+lets the replace run on top; a delete only ever follows a read-back.
+
+**Mgmt.note, tablet copy vs the 05:58 backup.** Same 7 PAGEIDs. Pages 1–4 byte-identical. Pages 5 and 6
+hold *more*: ink 32,041→33,106 and 5,069→36,158, strokes +8% and ×6.7, recognized text +9% and ×10 —
+newer handwriting. Page 7: bitmap byte-identical, stroke records 1,124→913 (−19%), recognition re-run
+(status 0→1, text +7%) — the extra records rendered nothing unique; the tablet re-saved that page. No
+content missing. Position stands: the tablet's copy is canonical, and I appended to it, not over it.
+
+**Conflict copy: archived, not deleted.** `Note/_archive/` created; `Mgmt_CONFLICT_20261207072326524.note`
+moved in (`archive_file`, `56f191b`: folder/add + file/move, the SPA's shapes). Read back from the
+archive: 3,604,055 bytes, 8 pages, sha256 `01615177a4deb93d` — identical to before the move. Root is
+clean; zero blocking siblings.
+
+**Monday page: in.** `supernote --json append Mgmt.note --file runs/monday-page-2026-12-07.txt --agent v2`
+(the daily's own arguments), once, 23 s: `uploaded: true`, the CLI's sha256 read-back passing, pre-append
+backup at `~/.paia/supernote/backups/20261207T143809Z/Mgmt.note` (the tablet's 16.38 MB copy). My read-back:
+8 pages; pages 1–7 byte-identical to that backup in every section **and** bitmap; page 8 is the Monday
+page (new PAGEID, no sections, rendered and looked at: "MON 07 DEC", "— v2"). Cloud ten minutes later:
+same file id, no staging, no conflict. Page 7 rendered from the cloud bytes: his handwriting intact;
+pages 1–7 keep TOTALPATH and RECOGNTEXT byte for byte, so strokes and search have their data — the
+tablet's own view is his to eyeball.
+
+**Found on the way: the CLI's append clipped to one page.** `render_page` draws one page and stops at the
+bottom edge; `cmd_append` used it alone, so today's page 8 holds the first ~35 of 90 lines, cut at item
+11 — as every Monday page has. Fixed for the next run (`b8d3d76`: paginate, one page per chunk, one
+upload; test-first). Today's page is back exactly as the daily makes it; completing it is one command
+when he says so: `supernote append Mgmt.note --file <the rest> --agent v2`.
+
+**Housekeeping.** My probe leftover `PaiaprobeE6.note` (from the experiment run that crashed before its
+cleanup) removed — mine, not his. Root AGENTS.md runbook links made absolute (the file is read through the
+`~/.pi/agent/AGENTS.md` symlink; `docs/…` resolved to a path that doesn't exist). Runbook note added:
+the four jobs are LaunchDaemons, how to adopt code (`~/projects/docs` — a local drawer, no remote;
+`f52a68c`).
+
+**Tests:** 627 passed / 17 skipped. Commits on `main`, pushed: `87f3455`, `56f191b`, `b8d3d76`.
+
+**Not done:** today's truncated page (his word). If the tablet pushes its copy over this append as it did
+this morning, the guard will say so and the page will be parked as a conflict copy again — the archive
+recipe is in place; ten minutes on, it hasn't.
+
+FIX LIVE
