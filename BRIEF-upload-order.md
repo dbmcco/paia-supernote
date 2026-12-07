@@ -234,3 +234,63 @@ PAGE CLEAN is verified (7b85c98, 9210763, c40ba17; 641 pass). Your page-8 findin
 4. **Pages 9–14 and every future page** go out in the new form. Re-write 9–14 into the background layer the same way, with no stroke of his to keep.
 5. The tablet-side proof is the one thing only he can do: write on a page and see it stay. Don't wait for it. Land the change on the proof you can run, and put one line in the report saying what he could try.
 Report below, ending with the standalone line: INK SAFE
+
+## Report (7 Dec, Avery): INK SAFE
+
+**Page 8 is back under his rectangle.** Cloud `Mgmt.note`: 14 pages, 4,491,706 bytes, sha256
+`16670d7caa4dd977`, written 13:42:54 through the CLI's own primitives (backup → stage → read back
+→ swap → sha re-verify); what was there first is at `~/.paia/supernote/backups/20261207T184247Z/`.
+Read back from the cloud after the swap: page 8 keeps his stroke (TOTALPATH byte-identical), its
+recognition (RECOGNFILE, status 2), the page id and the tablet's own main layer; its background is
+the bitmap he saw when he drew (backup `20261207T162116Z`, sha `4db2b3eab8691e1d`), so the rectangle
+lands where he drew it. Pages 1–7 identical in every layer and section. Pages 9–14: same text, same
+page ids, now background plus a blank main layer. Nothing appended. No tablet re-push since.
+
+**The form, read off the device, not guessed.** From his PDF-backed `cos/LDA/PwC.note`
+(downloaded read-only, deleted after): `PAGESTYLE` is `user_pdf_<document>_<n>`, `PAGESTYLEMD5` is
+`<md5>_<size>` and differs per page, BGLAYER is a 1404×1872 8-bit RGBA PNG of the document page,
+MAINLAYER is RATTA_RLE (his strokes' render), no PDF inside the file. He wrote on all four pages and
+the document stayed. Two rules came with it: supernotelib's converter, written from the device,
+treats a `style_white` background as blank and a `user_` one as the page image; and in the file
+format a background is one `STYLE_<name><hash>` block shared by every page with that name and hash,
+so each of our pages gets `user_pdf_<notebook>_<page>` and its own hash. `page_print.print_page`
+(`a863c9a`) writes that form for every page we produce: `build_page` (CLI, organizer, artifacts),
+`append_page_to_notebook`, and the in-place task rewrites, which keep the tablet's render when a
+page already carries strokes.
+
+**Test-first** (`tests/test_ink_safe.py`, 7 tests): the form; a round trip through the serializer;
+the viewer's image shows the text; the tablet simulated — stroke record added, main layer
+re-rendered from strokes only — the text still there under his ink; `print_page` on an existing
+page; a page with strokes keeps its render. 649 passed, 17 skipped; the one integration failure is
+the pre-existing OCR-spy test. The old assertions that MAINLAYER holds the text moved to the new
+contract. Live, on the probe notebook only: `PaiaUploadProbe.note` recreated from the fixture, one
+page appended through the daily's own `supernote append`, read back in the new form (page 3,
+`user_pdf_paia_3`, 42 KB PNG background, blank main, glyphs intact).
+
+**What he marked.** His stroke is one record whose bounding box is x 731–1004, y 895–1228: a
+273×333 px rectangle over the right half of the column, running from item 5's first line ("The next
+partner session is booked in the shorter") down to item 7's first line ("The Kion/Keon additional
+item Shy raised is"). Item 6 ("The partners can reach each other: Braydon's connect-after-the-fact
+note has gone to the…") is the only item wholly inside it; 5 and 7 are clipped by its edges.
+Overlay checked by eye on the 11:21 render. **Nothing reads marks back yet**: this repo reads
+native stars only (`FIVESTAR`, for the Quick.note triage), and the daily is append-only — no
+`supernote read`, `show` or `changes` anywhere in it. The rectangle reached the cloud file and
+nothing else. That is the next gap.
+
+**Daemons**: restarted twice under the cloud-api lock (13:44 and 13:49), all four back fresh under
+launchd, organizer `:8766` LISTEN + HTTP 200, their interpreter on `page_print`. Every page from
+here — daily, daemons, CLI — goes out in the new form.
+
+**One more hole closed on the way** (`c2548b1`): the curator's Quick.note page-18 rewrite
+round-tripped the notebook through the stock load+reconstruct, which leaves every other page's
+section offsets dangling — the hole the morning's serializer work closed for the CLI. On real
+fixture bytes, 19 of 19 other pages lost their sections; now none.
+
+**For him to try, one line:** open `PaiaUploadProbe.note`, page 3 ("INK TEST"), draw a stroke or box
+the line, leave the note and come back — the words should still be there under the ink. Page 8 of
+Mgmt should show his rectangle sitting on items 5–7 with the text under it.
+
+**Caveat, stated once:** the tablet's step in the test is simulated from the device's observed
+behaviour (re-render the main layer from strokes, keep the background); his pen is the proof.
+
+INK SAFE
