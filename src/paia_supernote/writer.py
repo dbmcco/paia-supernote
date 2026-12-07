@@ -11,9 +11,8 @@ import string
 from datetime import datetime
 from typing import Optional
 
-from PIL import Image, ImageDraw, ImageFont
-
 import supernotelib
+from PIL import Image, ImageDraw, ImageFont
 
 from . import ratta_rle
 
@@ -92,9 +91,10 @@ class SupernoteWriter:
             y = self._body_start_y()
 
         for unit in self._units(content):
+            unit_text = "\n".join(unit)
             laid = [
                 (line, self._body_line_height(draw, line, body_font))
-                for line in self._iter_wrapped_body_lines(draw, "\n".join(unit), body_font)
+                for line in self._iter_wrapped_body_lines(draw, unit_text, body_font)
             ]
             height = sum(h for _, h in laid)
             if current_lines and y + height > limit:
@@ -485,6 +485,7 @@ class SupernoteWriter:
     def append_rle_page(self, notebook_bytes: bytes, rle_content: bytes) -> bytes:
         """Append a new page with RLE content to an existing notebook."""
         import io
+
         import supernotelib
 
         page = self.build_page(rle_content)
