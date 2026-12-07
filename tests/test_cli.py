@@ -175,6 +175,7 @@ async def test_cmd_append_renders_backs_up_and_uploads(
     uploader.upload_notebook.side_effect = fake_upload
 
     fake_writer = MagicMock()
+    fake_writer.return_value.paginate_content.return_value = ["my daily task list"]
     fake_writer.return_value.render_page.return_value = b"rle"
     monkeypatch.setattr("paia_supernote.cli.SupernoteWriter", fake_writer)
     monkeypatch.setattr(
@@ -193,6 +194,58 @@ async def test_cmd_append_renders_backs_up_and_uploads(
     fake_writer.return_value.render_page.assert_called_once_with(
         "Avery", "my daily task list"
     )
+
+
+@pytest.mark.asyncio
+async def test_cmd_append_paginates_long_content_and_drops_nothing(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """The CLI's append rendered one page and stopped at the bottom edge: the
+    7 Dec Monday brief (90 lines) landed as its first ~35 lines, cut mid-line.
+    The service's write route paginates; the CLI must too."""
+    import supernotelib.parser as sn_parser
+
+    from paia_supernote.cli import SupernoteWriter
+    from tests.notebook_probe import FIXTURE
+
+    long_text = "\n".join(
+        f"{i}. item number {i} of the Monday brief, long enough to wrap once or twice"
+        for i in range(1, 60)
+    )
+    uploader = AsyncMock()
+    holder = {"bytes": FIXTURE.read_bytes()}
+
+    async def fake_download(name: str) -> bytes:
+        return holder["bytes"]
+
+    async def fake_upload(path: str, name: str) -> bool:
+        holder["bytes"] = Path(path).read_bytes()
+        return True
+
+    uploader.download_notebook.side_effect = fake_download
+    uploader.upload_notebook.side_effect = fake_upload
+    monkeypatch.setattr("paia_supernote.cli.verify_notebook_bytes", lambda name, raw: 5)
+
+    chunks: list[str] = []
+    original = SupernoteWriter.render_page
+
+    def recording(self, agent, content, content_type="text"):
+        chunks.append(content)
+        return original(self, agent, content, content_type)
+
+    monkeypatch.setattr(SupernoteWriter, "render_page", recording)
+
+    result = await cmd_append(_config(tmp_path), uploader, "Mgmt", long_text, agent="v2")
+
+    assert result["uploaded"] is True
+    assert len(chunks) >= 2, "a 59-line brief does not fit one page"
+    joined = "\n".join(chunks)
+    missing = [w for w in long_text.split() if w not in joined]
+    assert missing == []
+    out = tmp_path / "uploaded.note"
+    out.write_bytes(holder["bytes"])
+    assert sn_parser.load_notebook(str(out)).get_total_pages() == 2 + len(chunks)
+    uploader.upload_notebook.assert_awaited_once()  # one write, however many pages
 
 
 @pytest.mark.asyncio

@@ -263,17 +263,27 @@ async def cmd_append(
     now: datetime | None = None,
 ) -> dict:
     writer = SupernoteWriter()
-    rle = writer.render_page(agent, text)
     target = f"{notebook}.note"
     notebook_bytes = await uploader.download_notebook(target)
     if dry_run:
         return {"notebook": notebook, "dry_run": True, "would_append": True}
     backup_dir = _backup(config, target, notebook_bytes, now=now)
-    updated = append_page_to_notebook(notebook_bytes, rle)
+    # One page per chunk of the content, as the service's write route does;
+    # render_page alone draws one page and stops at its bottom edge, which is
+    # how a 90-line Monday brief landed as its first ~35 lines on 2026-12-07.
+    chunks = writer.paginate_content(agent, text)
+    updated = notebook_bytes
+    for chunk in chunks:
+        updated = append_page_to_notebook(updated, writer.render_page(agent, chunk))
     verify_notebook_bytes(target, updated)
     ok = await _upload_bytes(uploader, target, updated)
     await _reverify_sha256(uploader, target, updated)
-    return {"notebook": notebook, "uploaded": bool(ok), "backup_dir": backup_dir}
+    return {
+        "notebook": notebook,
+        "uploaded": bool(ok),
+        "backup_dir": backup_dir,
+        "pages_appended": len(chunks),
+    }
 
 
 async def cmd_plan(
