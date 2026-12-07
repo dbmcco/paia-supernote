@@ -382,7 +382,7 @@ MARKS READ
 ## Next (7 Dec, 15:35): DAILY TESTS RUN. MARKS READ is verified.
 Verified: the three notes from his rectangle are in reg.signals (419160–2, source braydon, Mgmt.note page 8, items 5, 6 and 7 clipped). Daemons are up.
 
-Your report says the daily's own test harness can't run on Python 3.15. It calls `SourceFileLoader(...).load_module()`, which 3.15 removed, so you ran its tests under the system Python.        0 test files in intent-command-v2 do this. A daily whose tests run only on one interpreter, by hand, isn't tested.
+Your report says the daily's own test harness can't run on Python 3.15. It calls `SourceFileLoader(...).load_module()`, which 3.15 removed, so you ran its tests under the system Python. 3 test files in intent-command-v2 do this. A daily whose tests run only on one interpreter, by hand, isn't tested.
 1. Replace every `load_module()` with one shared loader, `importlib.util.spec_from_file_location` plus `module_from_spec` plus `exec_module`, in one tests helper that every file imports. Keep each file's module name, because some tests rely on separate copies.
 2. Run the whole suite under the interpreter the harness uses, and under the system Python. Both must be green. Say what the harness is and how it picks its interpreter.
 3. Commit in intent-command-v2 (local only, like its other commits).
