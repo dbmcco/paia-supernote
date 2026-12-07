@@ -45,6 +45,17 @@ class SupernoteWriter:
     MARGIN = 80
     LINE_SPACING = 16
 
+    # Fonts already on the Mac that carry the marks the body font lacks (★ ✗ ✓ …).
+    # The first one present wins for every glyph the body font has no glyph for;
+    # nothing is downloaded, and a line without such a glyph renders as it always did.
+    GLYPH_FALLBACK_FONTS = (
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+        "/System/Library/Fonts/Menlo.ttc",
+        "/System/Library/Fonts/Apple Symbols.ttf",
+    )
+    # Unassigned codepoints: every font answers them with the same .notdef glyph.
+    _NOTDEF_PROBES = ("\u0378", "\u0379")
+
     def __init__(
         self,
         *,
@@ -55,6 +66,8 @@ class SupernoteWriter:
         self.device_width = device_width or self.DEVICE_WIDTH
         self.device_height = device_height or self.DEVICE_HEIGHT
         self.page_style = page_style or self.PAGE_STYLE
+        self._glyph_cache: dict[tuple[int, str], tuple[object, bool]] = {}
+        self._fallback_fonts: dict[tuple[str, int], object] = {}
 
     def for_notebook(self, notebook) -> "SupernoteWriter":
         """Return a writer configured for the target notebook canvas."""
@@ -173,7 +186,7 @@ class SupernoteWriter:
             line_height = self._body_line_height(draw, line, body_font)
             if y + line_height > self._body_bottom_limit():
                 break
-            draw.text((self.MARGIN, y), line, fill=0, font=body_font)
+            self._draw_text(draw, (self.MARGIN, y), line, body_font)
             y += line_height
 
         # Agent signature bottom-left
@@ -363,7 +376,7 @@ class SupernoteWriter:
             wrapped = self._wrap_text(draw, line, body_font, max_text_width)
             first_line = wrapped[0] if wrapped else line
 
-            draw.text((self.MARGIN, y), first_line, fill=0, font=body_font)
+            self._draw_text(draw, (self.MARGIN, y), first_line, body_font)
 
             # Task ID in small grey text to the right
             if task_id:
@@ -373,7 +386,7 @@ class SupernoteWriter:
                 id_y = y + (self.TASKS_BODY_SIZE - self.TASKS_ID_SIZE) // 2
                 draw.text((id_x, id_y), id_text, fill=120, font=id_font)
 
-            body_bbox = draw.textbbox((0, 0), first_line or "A", font=body_font)
+            body_bbox = self._text_bbox(draw, first_line or "A", body_font)
             y += (body_bbox[3] - body_bbox[1]) + self.TASKS_LINE_SPACING
             rendered += 1
 
@@ -439,8 +452,99 @@ class SupernoteWriter:
         return ImageFont.load_default(size=size)
 
     @staticmethod
-    def _wrap_text(draw: ImageDraw.ImageDraw, text: str, font, max_width: int) -> list[str]:
-        """Word-wrap text to fit within max_width pixels."""
+    def has_glyph(font, ch: str) -> bool:
+        """True when `font` carries a real glyph for `ch`: a missing one is .notdef."""
+        box, mask = font.getbbox(ch), font.getmask(ch).size
+        return any(
+            box != font.getbbox(p) or mask != font.getmask(p).size
+            for p in SupernoteWriter._NOTDEF_PROBES
+        )
+
+    def _has_glyph(self, font, ch: str) -> bool:
+        key = (id(font), ch)
+        hit = self._glyph_cache.get(key)
+        if hit is None or hit[0] is not font:
+            hit = (font, self.has_glyph(font, ch))
+            self._glyph_cache[key] = hit
+        return hit[1]
+
+    def _fallback_font(self, primary):
+        """A same-size font from GLYPH_FALLBACK_FONTS, or None if none is installed."""
+        key = (getattr(primary, "path", ""), getattr(primary, "size", 0))
+        if key not in self._fallback_fonts:
+            self._fallback_fonts[key] = None
+            for path in self.GLYPH_FALLBACK_FONTS:
+                try:
+                    self._fallback_fonts[key] = ImageFont.truetype(path, primary.size)
+                except (OSError, ValueError):
+                    continue
+                break
+        return self._fallback_fonts[key]
+
+    def _runs(self, text: str, primary) -> list[tuple[str, object]]:
+        """Split `text` into (text, font) runs: the fallback only for a missing glyph."""
+        fallback = self._fallback_font(primary)
+        if fallback is None:
+            return [(text, primary)]
+        runs: list[tuple[str, object]] = []
+        for ch in text:
+            font = primary
+            if not self._has_glyph(primary, ch) and self._has_glyph(fallback, ch):
+                font = fallback
+            if runs and runs[-1][1] is font:
+                runs[-1] = (runs[-1][0] + ch, font)
+            else:
+                runs.append((ch, font))
+        return runs or [("", primary)]
+
+    def _line_runs(
+        self, draw: ImageDraw.ImageDraw, text: str, primary
+    ) -> list[tuple]:
+        """Runs of `text` with the whole-pixel x each starts at, measured as drawn.
+        A bitmap device has no sub-pixels: every run lands on a whole-pixel x, so the
+        same text renders the same bytes whatever the floating-point sums return.
+        """
+        out = []
+        x = 0.0
+        for run, font in self._runs(text, primary):
+            out.append((run, font, round(x)))
+            x += draw.textlength(run, font=font)
+        return out
+
+    def _text_bbox(
+        self, draw: ImageDraw.ImageDraw, text: str, primary
+    ) -> tuple[int, int, int, int]:
+        """draw.textbbox((0, 0), text, font=primary), with fallback runs too."""
+        runs = self._runs(text, primary)
+        if len(runs) == 1:
+            return draw.textbbox((0, 0), runs[0][0], font=runs[0][1])
+        box = [None, None, None, None]
+        for run, font, x in self._line_runs(draw, text, primary):
+            left, top, right, bottom = draw.textbbox((x, 0), run, font=font)
+            box = [
+                left if box[0] is None else min(box[0], left),
+                top if box[1] is None else min(box[1], top),
+                right if box[2] is None else max(box[2], right),
+                bottom if box[3] is None else max(box[3], bottom),
+            ]
+        return tuple(box)
+
+    def _draw_text(
+        self, draw: ImageDraw.ImageDraw, xy, text: str, primary, fill: int = 0
+    ) -> None:
+        """Draw one line, glyph by run, each with the font that measured it."""
+        runs = self._runs(text, primary)
+        if len(runs) == 1:
+            draw.text(xy, runs[0][0], fill=fill, font=runs[0][1])
+            return
+        x0, y = xy
+        for run, font, dx in self._line_runs(draw, text, primary):
+            draw.text((x0 + dx, y), run, fill=fill, font=font)
+
+    def _wrap_text(
+        self, draw: ImageDraw.ImageDraw, text: str, font, max_width: int
+    ) -> list[str]:
+        """Word-wrap text to fit within max_width pixels, measuring as it will draw."""
         if not text:
             return [""]
         words = text.split()
@@ -448,7 +552,7 @@ class SupernoteWriter:
         current = ""
         for word in words:
             test = f"{current} {word}".strip()
-            bbox = draw.textbbox((0, 0), test, font=font)
+            bbox = self._text_bbox(draw, test, font)
             if bbox[2] - bbox[0] <= max_width:
                 current = test
             else:
@@ -471,7 +575,7 @@ class SupernoteWriter:
 
     def _body_line_height(self, draw: ImageDraw.ImageDraw, line: str, body_font) -> int:
         """Measure one rendered body line including spacing."""
-        line_bbox = draw.textbbox((0, 0), line or "A", font=body_font)
+        line_bbox = self._text_bbox(draw, line or "A", body_font)
         return (line_bbox[3] - line_bbox[1]) + self.LINE_SPACING
 
     def _body_start_y(self) -> int:
