@@ -926,6 +926,72 @@ class SupernoteUploader:
                 f"{details}{hint}"
             )
 
+    async def archive_file(self, file_name: str, folder_name: str) -> bool:
+        """Move a cloud file into ``folder_name`` under the Note root.
+
+        A move, never a delete: the copy stays in the cloud and leaves the
+        notebook's folder, so the conflict guard stops counting it. The folder
+        is created when it is not there. Raises when the file is not found or
+        the cloud refuses the move.
+        """
+        await self._ensure_authenticated()
+        folder_id = await self._ensure_folder(folder_name)
+        entry = await self._resolve_notebook_entry(file_name)
+        if entry is None:
+            raise RuntimeError(f"{file_name} not found in Note folder")
+        from_directory = str(entry["_directoryId"])
+        result = await self._api_call(
+            "/api/file/move",
+            {
+                "directoryId": from_directory,
+                "goDirectoryId": folder_id,
+                "idList": [str(entry["id"])],
+            },
+        )
+        if result["status"] != 200 or not isinstance(result["body"], dict):
+            raise RuntimeError(
+                f"file/move failed ({result['status']}): {result['body']}"
+            )
+        if not result["body"].get("success"):
+            raise RuntimeError(f"file/move error: {result['body']}")
+        for _ in range(10):
+            still_there = any(
+                e.get("isFolder") == "N" and e.get("fileName") == file_name
+                for e in await self._list_folder(from_directory)
+            )
+            if not still_there:
+                return True
+            await asyncio.sleep(self.ABSENT_POLL_SECONDS)
+        raise RuntimeError(f"{file_name} still listed in its folder after move")
+
+    async def _ensure_folder(self, folder_name: str) -> str:
+        """Return the id of ``folder_name`` under the Note root, creating it if
+        it is not there yet."""
+        folder_id = await self._folder_id_under_root(folder_name)
+        if folder_id:
+            return folder_id
+        result = await self._api_call(
+            "/api/file/folder/add",
+            {"fileName": folder_name.strip(), "directoryId": self.NOTE_FOLDER_ID},
+        )
+        if result["status"] != 200 or not isinstance(result["body"], dict):
+            raise RuntimeError(
+                f"folder/add failed ({result['status']}): {result['body']}"
+            )
+        body = result["body"]
+        if not body.get("success") and body.get("errorCode") != "E0301":
+            raise RuntimeError(f"folder/add {folder_name} error: {body}")
+        folder_id = await self._folder_id_under_root(folder_name)
+        if not folder_id:
+            raise RuntimeError(f"{folder_name} not listed under Note after folder/add")
+        return folder_id
+
+    async def _folder_id_under_root(self, folder_name: str) -> str | None:
+        for entry in await self.list_note_files():
+            if entry.get("isFolder") == "Y" and entry.get("fileName") == folder_name:
+                return str(entry["id"])
+        return None
+
     async def _settle_staging(self, staging_name: str, target_name: str) -> None:
         """Deal with a staging copy a previous, interrupted replace left behind.
 

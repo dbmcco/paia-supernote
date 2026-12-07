@@ -1346,6 +1346,20 @@ class FakeCloud:
             return {"status": 200, "body": {"success": True}}
         if endpoint == "/api/file/download/url":
             return {"status": 200, "body": {"url": f"fake://download/{body['id']}"}}
+        if endpoint == "/api/file/folder/add":
+            name = body["fileName"].strip()
+            existing = [fid for fid, n in self.folders.items() if n == name]
+            if existing:
+                return {"status": 200, "body": {"success": False, "errorCode": "E0301"}}
+            self._next_id += 1
+            folder_id = f"folder-{self._next_id}"
+            self.folders[folder_id] = name
+            return {"status": 200, "body": {"success": True}}
+        if endpoint == "/api/file/move":
+            for record in self.records.values():
+                if record["id"] in body["idList"]:
+                    record["directoryId"] = body["goDirectoryId"]
+            return {"status": 200, "body": {"success": True}}
         raise AssertionError(f"unexpected endpoint {endpoint}")
 
 
@@ -1563,6 +1577,49 @@ class TestUploadNeverLeavesZeroCopies:
         assert first_rename < order.index("/api/file/upload/apply")
         assert order.index("/api/file/download/url") < order.index("/api/file/delete")
         assert order.count("/api/file/rename") == 2  # recover, then the swap
+
+    @pytest.mark.asyncio
+    async def test_archive_file_moves_a_conflict_copy_into_an_archive_folder(
+        self, uploader, tmp_path
+    ):
+        """Archiving is a move, never a delete: the copy stays in the cloud,
+        leaves the notebook's folder, and the upload is no longer refused."""
+        archived = "Mgmt_CONFLICT_20261207072326524.note"
+        cloud = FakeCloud({"Mgmt.note": b"old-mgmt-bytes", archived: b"the-morning-restore"})
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            with pytest.raises(SupernoteUploadConflictError, match="blocking cloud copies"):
+                await uploader.upload_notebook(str(local), "Mgmt.note")
+
+            assert await uploader.archive_file(archived, "_archive") is True
+
+            assert cloud.bytes_of(archived) == b"the-morning-restore"  # moved, not deleted
+            folder_id = next(fid for fid, n in cloud.folders.items() if n == "_archive")
+            record = next(r for r in cloud.records.values() if r["fileName"] == archived)
+            assert record["directoryId"] == folder_id
+            assert "/api/file/delete" not in cloud.endpoints()
+
+            assert await uploader.upload_notebook(str(local), "Mgmt.note") is True
+        assert cloud.names() == ["Mgmt.note", archived]
+
+    @pytest.mark.asyncio
+    async def test_archive_file_reuses_an_existing_archive_folder_and_refuses_the_unknown(
+        self, uploader
+    ):
+        archived = "Quick_CONFLICT_1.note"
+        cloud = FakeCloud(
+            {archived: b"x"}, subfolders={"_archive": {"older.note": b"y"}}
+        )
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            assert await uploader.archive_file(archived, "_archive") is True
+            folder_adds = [b for e, b in cloud.calls if e == "/api/file/folder/add"]
+            assert folder_adds == []  # the folder was already there
+            with pytest.raises(RuntimeError, match="not found"):
+                await uploader.archive_file("Nope_CONFLICT_1.note", "_archive")
 
     @pytest.mark.asyncio
     async def test_rename_diverted_to_a_conflict_copy_fails_closed_with_the_recipe(
