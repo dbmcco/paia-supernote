@@ -5,14 +5,15 @@ an item is his answer. On 7 Dec 2026 a box over items 5–7 reached the cloud fi
 went nowhere. This module reads the strokes on a printed page (one with a ``user_pdf_``
 background), takes each stroke's bounding box from the device's own stroke record and
 the device's own recognition of it (a MyScript iink document: the shapes and words
-it saw), maps both to the items the layout says sit there, and gives the legend marks their
-meanings. Anything else is his mark on an item, kept with what the device
+it saw), maps both to the items the layout says sit there, and gives the legend marks
+their meanings. Anything else is his mark on an item, kept with what the device
 recognised, and given no meaning.
 
 Two things were read off real files on 7 Dec 2026 and are named here so they can be
 corrected against the next sample. The stroke record:
 ``[u32 type=1][u32 length][body]``, the body carrying the pen name at byte 48 (a
-52-byte field) and the bounding box as four i32 at byte 100. The recognition: ``rel.json`` names the recognised objects in order
+52-byte field) and the bounding box as four i32 at byte 100. The recognition:
+``rel.json`` names the recognised objects in order
 (``rectangle/1``, ``text/1`` ...), ``pages/*/page.bdom`` opens with a string table whose
 first entries are the format's own names (IINK_VOCAB); what follows and is not one of
 them is a recognised word. Objects are paired with strokes in file order when their
