@@ -61,9 +61,9 @@ def assert_printed_form(page, rle: bytes) -> None:
     """The device's PDF-backed form: our page as the background, main layer blank."""
     bg, main = layer(page, "BGLAYER"), layer(page, "MAINLAYER")
     png = bytes(bg.get_content())
-    assert png_form(png) == (W, H, 8, 6, 0, 0, 0), "1404x1872 8-bit RGBA, as the device's"
+    assert png_form(png) == (W, H, 8, 6, 0, 0, 0), "as the device writes its own"
     shown = Image.open(io.BytesIO(png)).convert("L")
-    assert ratta_rle.encode(shown) == rle, "the background holds the rendered page"
+    assert ratta_rle.encode(shown) == rle, "the background holds the render"
     assert bytes(main.get_content()) == blank_bitmap(W, H), "main is his to write on"
     assert page.get_style().startswith("user_pdf_")
     assert STYLE_HASH.match(page.get_style_hash()), page.get_style_hash()
