@@ -78,25 +78,68 @@ class SupernoteWriter:
             Image.new("L", (self.device_width, self.device_height), color=255)
         )
         body_font = self._load_font(agent, size=self.BODY_FONT_SIZE)
+        limit = self._body_bottom_limit()
+        capacity = limit - self._body_start_y()
         current_lines: list[str] = []
         pages: list[str] = []
         y = self._body_start_y()
 
-        for line in self._iter_wrapped_body_lines(draw, content, body_font):
-            line_height = self._body_line_height(draw, line, body_font)
-            if current_lines and y + line_height > self._body_bottom_limit():
+        def flush() -> None:
+            nonlocal current_lines, y
+            if current_lines:
                 pages.append("\n".join(current_lines))
-                current_lines = [line]
-                y = self._body_start_y() + line_height
+                current_lines = []
+            y = self._body_start_y()
+
+        for unit in self._units(content):
+            laid = [
+                (line, self._body_line_height(draw, line, body_font))
+                for line in self._iter_wrapped_body_lines(draw, "\n".join(unit), body_font)
+            ]
+            height = sum(h for _, h in laid)
+            if current_lines and y + height > limit:
+                flush()
+            if height > capacity:
+                # Taller than a whole page on its own: the one unit that may split.
+                for line, line_height in laid:
+                    if current_lines and y + line_height > limit:
+                        flush()
+                    current_lines.append(line)
+                    y += line_height
                 continue
+            current_lines.extend(line for line, _ in laid)
+            y += height
 
-            current_lines.append(line)
-            y += line_height
-
-        if current_lines:
-            pages.append("\n".join(current_lines))
+        flush()
 
         return pages or [""]
+
+    @staticmethod
+    def _units(content: str) -> list[list[str]]:
+        """Group body lines into units that stay on one page.
+
+        A unit starts at the first line, at the first line after a blank one, or at a line
+        indented no deeper than the line above it; a deeper-indented line joins the unit above
+        (the daily's ``rec:`` line under its numbered item). Blank lines close the unit above
+        them. On the Monday page that makes each numbered item, each ``Landed:`` bullet and the
+        legend a unit, and keeps the ``Landed:`` heading with its first bullet.
+        """
+        units: list[list[str]] = []
+        prev_indent = 0
+        for line in content.split("\n"):
+            if not line.strip():
+                if not units:
+                    units.append([])
+                units[-1].append(line)
+                continue
+            indent = len(line) - len(line.lstrip())
+            after_blank = bool(units) and not units[-1][-1].strip()
+            if not units or after_blank or indent <= prev_indent:
+                units.append([line])
+            else:
+                units[-1].append(line)
+            prev_indent = indent
+        return units or [[""]]
 
     def render_page(self, agent: str, content: str, content_type: str = "text") -> bytes:
         """
