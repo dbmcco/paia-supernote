@@ -43,6 +43,7 @@ from .contract_errors import (
     format_agent_error,
 )
 from .main import DEFAULT_CONFIG_PATH, _filing_destination_map, load_config
+from .marks import collect, hand_off, marks_settings, marks_to_json
 from .move_pipeline import (
     MovePlan,
     MoveResult,
@@ -266,7 +267,7 @@ async def cmd_append(
     layout_out: Path | None = None,
 ) -> dict:
     """Append the text as pages; with ``items`` (the daily's numbered lines and their
-    record ids) write where every line and item landed, beside the run (``layout_out``)."""
+    record ids) write where every line and item landed (``layout_out``)."""
     writer = SupernoteWriter()
     target = f"{notebook}.note"
     notebook_bytes = await uploader.download_notebook(target)
@@ -279,7 +280,8 @@ async def cmd_append(
     pages = writer.layout_content(agent, text)
     updated = notebook_bytes
     for page in pages:
-        updated = append_page_to_notebook(updated, writer.render_page(agent, page["text"]))
+        rendered = writer.render_page(agent, page["text"])
+        updated = append_page_to_notebook(updated, rendered)
     verify_notebook_bytes(target, updated)
     layout = None
     if items is not None or layout_out is not None:
@@ -314,12 +316,65 @@ async def cmd_append(
     }
 
 
+def _format_marks(result: dict) -> str:
+    marks = result.get("marks", [])
+    if not marks:
+        return f"{result['notebook']}: no new marks" + (
+            f" ({result['reason']})" if result.get("reason") else ""
+        )
+    lines = [f"{result['notebook']}: {len(marks)} mark{'s' if len(marks) != 1 else ''}"]
+    for m in marks:
+        lines.append(f"  page {m['page']}: {m['description']}")
+    if result.get("applied"):
+        lines.append(f"  handed to the daily: {result.get('path')}")
+    elif result.get("applied") is False and result.get("path"):
+        lines.append(
+            f"  the daily did not take them (rc {result.get('returncode')}): "
+            f"{result.get('output', '')[-200:]}"
+        )
+    return "\n".join(lines)
+
+
 def _load_items(path: Path | None) -> list[dict] | None:
     """The daily's sidecar: a list of items, or {"items": [...]}."""
     if path is None:
         return None
     data = json.loads(Path(path).read_text())
     return data["items"] if isinstance(data, dict) else data
+
+
+async def cmd_marks(
+    config: CliConfig,
+    uploader: Any,
+    notebook: str,
+    *,
+    file: Path | None = None,
+    layout_dir: Path | None = None,
+    out: Path | None = None,
+    apply: bool = False,
+    apply_cmd: str | None = None,
+) -> dict:
+    """Read his marks on our printed pages of a notebook; with ``apply`` hand them to
+    the daily (``[marks] apply_cmd``) and count each read."""
+    target = f"{notebook}.note"
+    settings = marks_settings(
+        config.raw_config or {}, layout_dir=layout_dir, apply_cmd=apply_cmd
+    )
+    if not settings["layout_dir"]:
+        return {"notebook": notebook, "marks": [], "reason": "no layout_dir configured"}
+    settings["ledger_db_path"] = settings["ledger_db_path"] or config.state_db_path
+    data = Path(file).read_bytes() if file else await uploader.download_notebook(target)
+    marks, ledger = collect(data, target, settings)
+    result: dict = {
+        "notebook": notebook,
+        "layout_dir": str(settings["layout_dir"]),
+        "marks": marks_to_json(marks),
+        "applied": False,
+    }
+    if apply or out is not None:
+        result.update(hand_off(marks, settings, target, ledger, out))
+    ledger.close()
+    return result
 
 
 async def cmd_plan(
@@ -693,6 +748,13 @@ def _build_parser() -> argparse.ArgumentParser:
     p_remove.add_argument("--pages", required=True)
     p_remove.add_argument("--dry-run", action="store_true")
 
+    p_marks = sub.add_parser("marks", help="read his marks on our printed pages")
+    p_marks.add_argument("notebook")
+    p_marks.add_argument("--file", type=Path, help="read this .note, not the cloud")
+    p_marks.add_argument("--layout-dir", type=Path, help="where the runs' layouts are")
+    p_marks.add_argument("--out", type=Path, help="also write the marks JSON here")
+    p_marks.add_argument("--apply", action="store_true", help="hand them to the daily")
+
     p_changes = sub.add_parser(
         "changes",
         help="query cached ledger changes without contacting Supernote Cloud",
@@ -848,6 +910,17 @@ async def _run_command(
             )
         )
         emit(result, msg + _guidance("remove", args.notebook))
+    elif args.command == "marks":
+        result = await cmd_marks(
+            config,
+            uploader,
+            args.notebook,
+            file=args.file,
+            layout_dir=args.layout_dir,
+            out=args.out,
+            apply=args.apply,
+        )
+        emit(result, _format_marks(result))
     elif args.command == "changes":
         result = cmd_changes(
             config,

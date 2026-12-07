@@ -29,7 +29,11 @@ SHAPE = Path(__file__).parent / "fixtures" / "monday-page-shape.txt"
 
 def ink_rows(img: Image.Image) -> set[int]:
     data = img.load()
-    return {y for y in range(img.height) if any(data[x, y] < 128 for x in range(0, img.width, 2))}
+    return {
+        y
+        for y in range(img.height)
+        if any(data[x, y] < 128 for x in range(0, img.width, 2))
+    }
 
 
 def test_each_lines_band_is_where_render_page_puts_its_ink() -> None:
@@ -59,10 +63,15 @@ def test_an_item_split_across_pages_gets_a_box_on_each() -> None:
     w = SupernoteWriter()
     long_item = "1. " + " ".join(f"word{i}" for i in range(900))
     pages = w.layout_content("v2", long_item + "\n2. tail\n")
-    layout = build_layout(notebook="T.note", agent="v2", pages=pages,
-                          items=[{"n": 1, "id": "a/1", "kind": "work", "lines": [1]}],
-                          page_ids=[f"p{i}" for i in range(len(pages))], first_page=1,
-                          device_width=W)
+    layout = build_layout(
+        notebook="T.note",
+        agent="v2",
+        pages=pages,
+        items=[{"n": 1, "id": "a/1", "kind": "work", "lines": [1]}],
+        page_ids=[f"p{i}" for i in range(len(pages))],
+        first_page=1,
+        device_width=W,
+    )
     boxes = [it for p in layout["pages"] for it in p["items"]]
     assert len(boxes) >= 3
     assert [b["page"] for b in boxes] == list(range(1, len(pages) + 1))
@@ -80,20 +89,41 @@ def test_item_boxes_carry_the_record_id_and_kind() -> None:
         {"n": 2, "id": "lfw/two", "kind": "call", "lines": [2, 3]},
         {"n": 3, "id": "lfw/three", "kind": "work", "lines": [4]},
     ]
-    layout = build_layout(notebook="T.note", agent="v2", pages=pages, items=items,
-                          page_ids=["p1"], first_page=8, device_width=W)
+    layout = build_layout(
+        notebook="T.note",
+        agent="v2",
+        pages=pages,
+        items=items,
+        page_ids=["p1"],
+        first_page=8,
+        device_width=W,
+    )
     boxes = layout["pages"][0]["items"]
     assert layout["pages"][0]["page"] == 8 and layout["pages"][0]["page_id"] == "p1"
-    assert [(b["id"], b["kind"]) for b in boxes] == [("lfw/one", "work"), ("lfw/two", "call"), ("lfw/three", "work")]
-    assert boxes[1]["bbox"][3] > boxes[0]["bbox"][3] and boxes[1]["bbox"][1] > boxes[0]["bbox"][1]
+    assert [(b["id"], b["kind"]) for b in boxes] == [
+        ("lfw/one", "work"),
+        ("lfw/two", "call"),
+        ("lfw/three", "work"),
+    ]
+    assert (
+        boxes[1]["bbox"][3] > boxes[0]["bbox"][3]
+        and boxes[1]["bbox"][1] > boxes[0]["bbox"][1]
+    )
     assert boxes[1]["lines"] == [2, 3]
 
 
 @pytest.mark.asyncio
-async def test_cmd_append_writes_the_layout_with_page_ids(tmp_path, monkeypatch) -> None:
+async def test_cmd_append_writes_the_layout_with_page_ids(
+    tmp_path, monkeypatch
+) -> None:
     from paia_supernote.cli import cmd_append
 
-    text = "1. first item\n2. second item\n" + "3. " + " ".join(f"w{i}" for i in range(500)) + "\n"
+    text = (
+        "1. first item\n2. second item\n"
+        + "3. "
+        + " ".join(f"w{i}" for i in range(500))
+        + "\n"
+    )
     items = [
         {"n": 1, "id": "lfw/one", "kind": "work", "lines": [1]},
         {"n": 2, "id": "lfw/two", "kind": "call", "lines": [2]},
@@ -121,12 +151,14 @@ async def test_cmd_append_writes_the_layout_with_page_ids(tmp_path, monkeypatch)
     assert [p["page"] for p in layout["pages"]] == list(
         range(3, 3 + result["pages_appended"])
     ), "pages are numbered from 1 in the notebook, after the fixture's two"
-    ids = page_ids_of(holder["bytes"])[-result["pages_appended"]:]
+    ids = page_ids_of(holder["bytes"])[-result["pages_appended"] :]
     assert [p["page_id"] for p in layout["pages"]] == ids
     every = [it for p in layout["pages"] for it in p["items"]]
     assert {it["id"] for it in every} == {"lfw/one", "lfw/three", "lfw/two"}
     split = [it for it in every if it["id"] == "lfw/three"]
-    assert [it["page"] for it in split] == [4, 5], "the long item has a box on each page"
+    assert [it["page"] for it in split] == [4, 5], (
+        "the long item has a box on each page"
+    )
     assert all(len(it["bbox"]) == 4 and it["bbox"][3] <= H for it in every)
 
 

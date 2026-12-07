@@ -178,6 +178,12 @@ def load_config(config_path: Path | None = None) -> Dict[str, Any]:
                 config[config_key] = filing[key]
         if "agents" in file_config:
             config["agent_mappings"] = file_config["agents"]
+        if "marks" in file_config:
+            # his pen on our printed pages: where the layouts are, what applies them
+            marks = file_config["marks"]
+            for key in ("layout_dir", "apply_cmd", "notebooks", "ledger_db_path"):
+                if key in marks:
+                    config[f"marks_{key}"] = marks[key]
 
     # Env var overrides
     if env_poll := os.environ.get("SUPERNOTE_POLL_INTERVAL"):
@@ -440,6 +446,26 @@ class SupernoteService:
         """Handle change events from the cloud poller."""
         log.info("note_changed", notebook=notebook_name, size=len(note_bytes))
         await self._process_file_change(notebook_name, note_bytes)
+        await self._read_his_marks(notebook_name, note_bytes)
+
+    async def _read_his_marks(self, notebook_name: str, note_bytes: bytes) -> None:
+        """His pen on our printed pages reaches the record (MARKS READ, 7 Dec 2026).
+        Never takes the organizer down: a failed read is a warning in the log."""
+        from .marks import read_his_marks
+
+        try:
+            result = await asyncio.to_thread(read_his_marks, notebook_name, note_bytes, self.config)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("marks_read_failed", notebook=notebook_name, error=str(exc))
+            return
+        if result.get("count"):
+            log.info(
+                "marks_read",
+                notebook=notebook_name,
+                count=result.get("count"),
+                applied=result.get("applied"),
+                path=result.get("path"),
+            )
 
     async def _on_poll_health(
         self, healthy: bool, detail: dict[str, object]

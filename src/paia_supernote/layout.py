@@ -1,7 +1,7 @@
 """A printed page's layout: where every line and item sits, saved from print time.
 
 ``<run>.layout.json`` beside a run is what makes his pen readable. The CLI writes it
-when it prints (``append --items --layout-out``); nothing is reconstructed from a picture:
+when it prints (``append --items --layout-out``), never from a picture:
 
     {"notebook": "Mgmt.note", "agent": "v2", "printed_at": "...",
      "pages": [
@@ -79,7 +79,12 @@ def build_layout(
                     {
                         "line": line["line"],
                         "text": line["text"],
-                        "bbox": [margin, line["top"], device_width - margin, line["bottom"]],
+                        "bbox": [
+                            margin,
+                            line["top"],
+                            device_width - margin,
+                            line["bottom"],
+                        ],
                     }
                     for line in page["lines"]
                 ],
