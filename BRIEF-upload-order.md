@@ -166,3 +166,11 @@ No code changed this turn; the daemons need no restart (the organizer's write ro
 `cmd_append` and `archive_file` are CLI/script-only). Nothing outward, no spend, his pages untouched.
 
 PAGE WHOLE
+
+## Next (7 Dec, 12:25, Claude): PAGE CLEAN
+PAGE WHOLE is verified: 14 pages, pages 1–8 untouched, and the daily reaches the paginated CLI by absolute path. Your three notes are ours to fix, not "if he wants it". They are what he reads on his tablet every Monday:
+1. Pack by item, so an item never straddles a page break unless it is longer than a page. Test-first, on today's page text.
+2. Make the pipx install resolve the repo lock (Pillow 12.2.0), so the daily and the daemons render alike. Pin it in the project, not by hand in the venv.
+3. Give the renderer a fallback font that has ★ and ✗. Use a font already on the Mac; don't download one. Test that the MARKS legend renders the glyphs.
+Don't re-append today's page. Next Monday's run is the live proof; leave a note in the report on what to look at.
+Report below, ending with the standalone line: PAGE CLEAN
