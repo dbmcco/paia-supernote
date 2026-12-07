@@ -86,46 +86,67 @@ class SupernoteWriter:
 
     def paginate_content(self, agent: str, content: str) -> list[str]:
         """Split body content into page-sized chunks without dropping text."""
+        return [page["text"] for page in self.layout_content(agent, content)]
+
+    def layout_content(self, agent: str, content: str) -> list[dict]:
+        """Paginate, and say where every physical line lands on its page.
+
+        Each page is ``{"text": chunk, "lines": [{"line": <0-based physical line>,
+        "text": <that line>, "top": y, "bottom": y}]}``, the band the renderer
+        draws that line's wrapped display lines in, measured exactly as
+        ``render_page`` measures them. His pen is read against these bands.
+        """
         draw = ImageDraw.Draw(
             Image.new("L", (self.device_width, self.device_height), color=255)
         )
         body_font = self._load_font(agent, size=self.BODY_FONT_SIZE)
         limit = self._body_bottom_limit()
         capacity = limit - self._body_start_y()
-        current_lines: list[str] = []
-        pages: list[str] = []
+        max_width = self.device_width - 2 * self.MARGIN
+        pages: list[dict] = []
+        current: list[str] = []
+        lines: list[dict] = []
         y = self._body_start_y()
 
         def flush() -> None:
-            nonlocal current_lines, y
-            if current_lines:
-                pages.append("\n".join(current_lines))
-                current_lines = []
+            nonlocal current, lines, y
+            if current:
+                pages.append({"text": "\n".join(current), "lines": lines})
+                current, lines = [], []
             y = self._body_start_y()
 
-        for unit in self._units(content):
-            unit_text = "\n".join(unit)
+        def place(index: int, text: str, wrapped: str, line_height: int) -> None:
+            nonlocal y
+            current.append(wrapped)
+            if lines and lines[-1]["line"] == index:
+                lines[-1]["bottom"] = y + line_height
+            else:
+                lines.append(
+                    {"line": index, "text": text, "top": y, "bottom": y + line_height}
+                )
+            y += line_height
+
+        for unit in self._indexed_units(content):
             laid = [
-                (line, self._body_line_height(draw, line, body_font))
-                for line in self._iter_wrapped_body_lines(draw, unit_text, body_font)
+                (index, text, wrapped, self._body_line_height(draw, wrapped, body_font))
+                for index, text in unit
+                for wrapped in self._wrap_text(draw, text, body_font, max_width)
             ]
-            height = sum(h for _, h in laid)
-            if current_lines and y + height > limit:
+            height = sum(h for _, _, _, h in laid)
+            if current and y + height > limit:
                 flush()
             if height > capacity:
                 # Taller than a whole page on its own: the one unit that may split.
-                for line, line_height in laid:
-                    if current_lines and y + line_height > limit:
+                for index, text, wrapped, line_height in laid:
+                    if current and y + line_height > limit:
                         flush()
-                    current_lines.append(line)
-                    y += line_height
+                    place(index, text, wrapped, line_height)
                 continue
-            current_lines.extend(line for line, _ in laid)
-            y += height
+            for index, text, wrapped, line_height in laid:
+                place(index, text, wrapped, line_height)
 
         flush()
-
-        return pages or [""]
+        return pages or [{"text": "", "lines": []}]
 
     @staticmethod
     def _units(content: str) -> list[list[str]]:
@@ -138,22 +159,27 @@ class SupernoteWriter:
         each ``Landed:`` bullet and the legend a unit, and keeps the ``Landed:`` heading
         with its first bullet.
         """
-        units: list[list[str]] = []
+        return [[text for _, text in unit] for unit in SupernoteWriter._indexed_units(content)]
+
+    @staticmethod
+    def _indexed_units(content: str) -> list[list[tuple[int, str]]]:
+        """``_units`` with each line's 0-based index in the content."""
+        units: list[list[tuple[int, str]]] = []
         prev_indent = 0
-        for line in content.split("\n"):
+        for index, line in enumerate(content.split("\n")):
             if not line.strip():
                 if not units:
                     units.append([])
-                units[-1].append(line)
+                units[-1].append((index, line))
                 continue
             indent = len(line) - len(line.lstrip())
-            after_blank = bool(units) and not units[-1][-1].strip()
+            after_blank = bool(units) and not units[-1][-1][1].strip()
             if not units or after_blank or indent <= prev_indent:
-                units.append([line])
+                units.append([(index, line)])
             else:
-                units[-1].append(line)
+                units[-1].append((index, line))
             prev_indent = indent
-        return units or [[""]]
+        return units or [[(0, "")]]
 
     def render_page(self, agent: str, content: str, content_type: str = "text") -> bytes:
         """

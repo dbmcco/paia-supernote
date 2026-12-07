@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
+import io
 import json
 import os
 import sys
@@ -261,7 +262,11 @@ async def cmd_append(
     agent: str = "Avery",
     dry_run: bool = False,
     now: datetime | None = None,
+    items: list[dict] | None = None,
+    layout_out: Path | None = None,
 ) -> dict:
+    """Append the text as pages; with ``items`` (the daily's numbered lines and their
+    record ids) write where every line and item landed, beside the run (``layout_out``)."""
     writer = SupernoteWriter()
     target = f"{notebook}.note"
     notebook_bytes = await uploader.download_notebook(target)
@@ -271,19 +276,50 @@ async def cmd_append(
     # One page per chunk of the content, as the service's write route does;
     # render_page alone draws one page and stops at its bottom edge, which is
     # how a 90-line Monday brief landed as its first ~35 lines on 2026-12-07.
-    chunks = writer.paginate_content(agent, text)
+    pages = writer.layout_content(agent, text)
     updated = notebook_bytes
-    for chunk in chunks:
-        updated = append_page_to_notebook(updated, writer.render_page(agent, chunk))
+    for page in pages:
+        updated = append_page_to_notebook(updated, writer.render_page(agent, page["text"]))
     verify_notebook_bytes(target, updated)
+    layout = None
+    if items is not None or layout_out is not None:
+        import supernotelib
+
+        from .layout import build_layout, page_ids_of
+
+        first_page = supernotelib.load(io.BytesIO(notebook_bytes)).get_total_pages() + 1
+        ids = page_ids_of(updated)
+        layout = build_layout(
+            notebook=target,
+            agent=agent,
+            pages=pages,
+            items=items or [],
+            page_ids=ids[first_page - 1 :],
+            first_page=first_page,
+            device_width=writer.device_width,
+            printed_at=now or datetime.now(timezone.utc),
+        )
+        if layout_out is not None:
+            layout_out.parent.mkdir(parents=True, exist_ok=True)
+            layout_out.write_text(json.dumps(layout, indent=1) + "\n")
     ok = await _upload_bytes(uploader, target, updated)
     await _reverify_sha256(uploader, target, updated)
     return {
         "notebook": notebook,
         "uploaded": bool(ok),
         "backup_dir": backup_dir,
-        "pages_appended": len(chunks),
+        "pages_appended": len(pages),
+        "layout": str(layout_out) if layout_out else None,
+        "items_placed": sum(len(p["items"]) for p in layout["pages"]) if layout else 0,
     }
+
+
+def _load_items(path: Path | None) -> list[dict] | None:
+    """The daily's sidecar: a list of items, or {"items": [...]}."""
+    if path is None:
+        return None
+    data = json.loads(Path(path).read_text())
+    return data["items"] if isinstance(data, dict) else data
 
 
 async def cmd_plan(
@@ -632,6 +668,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_append.add_argument("--stdin", action="store_true")
     p_append.add_argument("--agent", default="Avery")
     p_append.add_argument("--dry-run", action="store_true")
+    p_append.add_argument(
+        "--items", type=Path, help="JSON of the numbered lines and their record ids"
+    )
+    p_append.add_argument(
+        "--layout-out", type=Path, help="write where every line and item landed"
+    )
 
     p_move = sub.add_parser("move", help="move pages through the full safe pipeline")
     p_move.add_argument("notebook")
@@ -756,6 +798,8 @@ async def _run_command(
             text,
             agent=args.agent,
             dry_run=args.dry_run,
+            items=_load_items(args.items),
+            layout_out=args.layout_out,
         )
         msg = (
             "Dry run — no page appended."

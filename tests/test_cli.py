@@ -175,7 +175,9 @@ async def test_cmd_append_renders_backs_up_and_uploads(
     uploader.upload_notebook.side_effect = fake_upload
 
     fake_writer = MagicMock()
-    fake_writer.return_value.paginate_content.return_value = ["my daily task list"]
+    fake_writer.return_value.layout_content.return_value = [
+        {"text": "my daily task list", "lines": []}
+    ]
     fake_writer.return_value.render_page.return_value = b"rle"
     monkeypatch.setattr("paia_supernote.cli.SupernoteWriter", fake_writer)
     monkeypatch.setattr(
