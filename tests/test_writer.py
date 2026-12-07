@@ -4,14 +4,15 @@ Tests written following TDD approach.
 """
 
 import io
+import re
 from pathlib import Path
 
 import pytest
 import supernotelib
 
 from paia_supernote.notebook_artifacts import NotebookPageSpec, replace_notebook_pages
+from paia_supernote.page_print import blank_bitmap
 from paia_supernote.writer import SupernoteWriter
-
 
 # Path to a real .note file for integration tests (Supernote Partner app sync)
 _SUPERNOTE_DIR = Path.home() / "Library/Containers/com.ratta.supernote/Data/Library/Application Support/com.ratta.supernote/908410628964298752/Supernote/Note"
@@ -142,27 +143,30 @@ class TestSupernoteWriter:
 
 
 class TestBuildPage:
-    """Tests for MAINLAYER page construction."""
+    """Tests for the page's printed form: text in the background, main layer blank."""
 
     def setup_method(self):
         self.writer = SupernoteWriter()
 
     def test_build_page_returns_supernotelib_page(self):
-        """build_page should return a supernotelib.Page with MAINLAYER set."""
+        """build_page should return a supernotelib.Page."""
         rle = self.writer.render_page("Sam", "test content")
         page = self.writer.build_page(rle)
 
         assert isinstance(page, supernotelib.Page)
 
-    def test_build_page_mainlayer_has_content(self):
-        """The MAINLAYER (layer 0) should contain the RLE bitmap."""
+    def test_build_page_background_holds_the_page(self):
+        """The BGLAYER holds the rendered page as a PNG; MAINLAYER is blank RLE."""
         rle = self.writer.render_page("Sam", "test content")
         page = self.writer.build_page(rle)
 
+        background = page.get_layer(4)
+        assert background.get_name() == "BGLAYER"
+        assert bytes(background.get_content()).startswith(b"\x89PNG\r\n\x1a\n")
         mainlayer = page.get_layer(0)
         assert mainlayer.get_name() == "MAINLAYER"
         assert mainlayer.get_protocol() == "RATTA_RLE"
-        assert mainlayer.get_content() == rle
+        assert bytes(mainlayer.get_content()) == blank_bitmap(1404, 1872)
 
     def test_build_page_has_valid_page_id(self):
         """Page should have a unique PAGEID starting with 'P'."""
@@ -181,12 +185,13 @@ class TestBuildPage:
 
         assert page.get_orientation() == supernotelib.Page.ORIENTATION_VERTICAL
 
-    def test_build_page_style_white(self):
-        """Page should use the standard white background style."""
+    def test_build_page_is_pdf_backed(self):
+        """Page uses the device's user_pdf style, so its background is its own."""
         rle = self.writer.render_page("Sam", "test")
         page = self.writer.build_page(rle)
 
-        assert page.get_style() == "style_white"
+        assert page.get_style() == "user_pdf_paia"
+        assert re.fullmatch(r"[0-9a-f]{32}_\d+", page.get_style_hash())
 
 
 class TestAppendToNotebook:

@@ -14,7 +14,6 @@ import time
 from typing import Any, Dict, List, Optional
 
 import structlog
-
 from paia_agent_runtime.tools.linear import LinearTool
 
 log = structlog.get_logger(__name__)
@@ -148,7 +147,6 @@ class TasksSync:
     async def _rebuild_tasks_note(
         self, issues: List[Dict[str, Any]]
     ) -> None:
-        from .notebook_writer import append_page_to_notebook
 
         rle = self._writer.render_tasks_page("tasks", issues)
 
@@ -180,8 +178,8 @@ class TasksSync:
         except RuntimeError:
             raise RuntimeError("Cannot create tasks.note: no base notebook available")
 
-        import supernotelib.parser as sn_parser
         import supernotelib.manipulator as sn_manip
+        import supernotelib.parser as sn_parser
 
         fd, path = tempfile.mkstemp(suffix=".note")
         try:
@@ -216,9 +214,11 @@ class TasksSync:
     async def _replace_all_pages(
         self, existing: bytes, page_rles: List[bytes]
     ) -> bytes:
-        import supernotelib.parser as sn_parser
         import supernotelib.manipulator as sn_manip
+        import supernotelib.parser as sn_parser
+
         from .notebook_writer import append_page_to_notebook, clear_recognition_metadata
+        from .page_print import print_page
 
         fd, path = tempfile.mkstemp(suffix=".note")
         try:
@@ -232,13 +232,14 @@ class TasksSync:
                     page = nb.get_page(i)
                     clear_recognition_metadata(page)
                     if page.is_layer_supported():
-                        page.get_layer(0).set_content(rle)
-                        layers = page.get_layers()
-                        for j in range(1, len(layers)):
-                            layer = layers[j]
-                            name = layer.get_name()
-                            if name and name != "BGLAYER":
-                                layer.set_content(b"")
+                        print_page(
+                            page,
+                            rle,
+                            width=nb.get_width(),
+                            height=nb.get_height(),
+                            title="Tasks",
+                            page_number=i + 1,
+                        )
 
             if n_existing > len(page_rles):
                 nb.pages = nb.pages[: len(page_rles)]

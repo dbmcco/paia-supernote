@@ -14,7 +14,7 @@ from typing import Optional
 import supernotelib
 from PIL import Image, ImageDraw, ImageFont
 
-from . import ratta_rle
+from . import page_print, ratta_rle
 
 
 class SupernoteWriter:
@@ -203,15 +203,22 @@ class SupernoteWriter:
         # Convert PIL image to RATTA_RLE encoded bytes
         return ratta_rle.encode(img)
 
-    def build_page(self, rle_content: bytes) -> supernotelib.Page:
-        """Create a supernotelib Page with rle_content set as MAINLAYER.
+    def build_page(
+        self,
+        rle_content: bytes,
+        *,
+        title: str = page_print.BACKGROUND_TITLE,
+        page_number: int | None = None,
+    ) -> supernotelib.Page:
+        """Create a supernotelib Page with rle_content printed as its background.
 
-        The returned Page has the correct metadata structure for appending
-        to a notebook via reconstruct().
+        The page takes the device's PDF-backed form (see ``page_print``): the text is
+        the background image, the main layer is blank for his pen. The returned Page
+        has the metadata structure for appending via reconstruct().
         """
         page_id = self._generate_page_id()
 
-        # MAINLAYER metadata (the only layer with content)
+        # MAINLAYER: empty for his pen (the device re-renders it from his strokes)
         mainlayer_info = {
             "LAYERTYPE": "NOTE",
             "LAYERPROTOCOL": "RATTA_RLE",
@@ -222,13 +229,13 @@ class SupernoteWriter:
             "LAYERRECOGN": "0",
         }
 
-        # BGLAYER references the existing style_white background in the notebook
+        # BGLAYER: our page, as the device keeps a PDF page (page_print fills it)
         bglayer_info = {
             "LAYERTYPE": "NOTE",
             "LAYERPROTOCOL": "RATTA_RLE",
             "LAYERNAME": "BGLAYER",
             "LAYERPATH": "0",
-            "LAYERBITMAP": "0",
+            "LAYERBITMAP": "0",  # placeholder — packer points at the STYLE block
             "LAYERVECTORGRAPH": "0",
             "LAYERRECOGN": "0",
         }
@@ -281,8 +288,14 @@ class SupernoteWriter:
         }
 
         page = supernotelib.Page(page_info)
-        # Set MAINLAYER bitmap content (RLE bytes)
-        page.get_layer(0).set_content(rle_content)
+        page_print.print_page(
+            page,
+            rle_content,
+            width=self.device_width,
+            height=self.device_height,
+            title=title,
+            page_number=page_number,
+        )
         return page
 
     def append_to_notebook(
@@ -300,9 +313,9 @@ class SupernoteWriter:
             Caller handles persistence (writing to disk / uploading).
         """
         rle_content = self.render_page(agent, content)
-        page = self.build_page(rle_content)
-
         notebook = supernotelib.load(io.BytesIO(notebook_bytes))
+        page = self.build_page(rle_content, page_number=notebook.get_total_pages() + 1)
+
         notebook.pages.append(page)
         # Update metadata total-page count so reconstruct sees the new page
         notebook.metadata.pages.append(page.metadata)
@@ -593,8 +606,8 @@ class SupernoteWriter:
 
         import supernotelib
 
-        page = self.build_page(rle_content)
         notebook = supernotelib.load(io.BytesIO(notebook_bytes))
+        page = self.build_page(rle_content, page_number=notebook.get_total_pages() + 1)
         notebook.pages.append(page)
         notebook.metadata.pages.append(page.metadata)
         return supernotelib.reconstruct(notebook)

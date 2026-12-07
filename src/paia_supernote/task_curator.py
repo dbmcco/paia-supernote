@@ -5,13 +5,13 @@ Purpose: Sam's intelligent task page curation for Quick.note
 """
 
 from __future__ import annotations
+
 import os
 import tempfile
 from typing import Any, Dict, Optional
 
 import anthropic
 import httpx
-
 from paia_agent_runtime.tools.linear import LinearTool
 
 from . import events, reader, uploader, writer
@@ -21,7 +21,7 @@ from .model_config import (
     default_zai_text_model,
     resolve_supernote_zai_api_key,
 )
-from .notebook_writer import append_page_to_notebook
+from .page_print import print_page
 
 
 class TaskCurator:
@@ -187,8 +187,9 @@ class TaskCurator:
         tasks.note: replace page 0, clear pages 1-3
         Quick.note: replace page 18
         """
-        import supernotelib.parser as sn_parser
         import supernotelib.manipulator as sn_manip
+        import supernotelib.parser as sn_parser
+
         from .notebook_writer import clear_recognition_metadata
 
         fd, path = tempfile.mkstemp(suffix=".note")
@@ -205,13 +206,14 @@ class TaskCurator:
                     page = nb.get_page(0)
                     clear_recognition_metadata(page)
                     if page.is_layer_supported():
-                        page.get_layer(0).set_content(rendered_page)
-                        layers = page.get_layers()
-                        for j in range(1, len(layers)):
-                            layer = layers[j]
-                            name = layer.get_name()
-                            if name and name != "BGLAYER":
-                                layer.set_content(b"")
+                        print_page(
+                            page,
+                            rendered_page,
+                            width=nb.get_width(),
+                            height=nb.get_height(),
+                            title="tasks",
+                            page_number=1,
+                        )
                 # Trim to exactly 1 page
                 if n_existing > 1:
                     nb.pages = nb.pages[:1]
@@ -224,13 +226,14 @@ class TaskCurator:
                     page = nb.get_page(TASK_PAGE_START)
                     clear_recognition_metadata(page)
                     if page.is_layer_supported():
-                        page.get_layer(0).set_content(rendered_page)
-                        layers = page.get_layers()
-                        for j in range(1, len(layers)):
-                            layer = layers[j]
-                            name = layer.get_name()
-                            if name and name != "BGLAYER":
-                                layer.set_content(b"")
+                        print_page(
+                            page,
+                            rendered_page,
+                            width=nb.get_width(),
+                            height=nb.get_height(),
+                            title="Quick",
+                            page_number=TASK_PAGE_START + 1,
+                        )
 
             notebook_bytes = sn_manip.reconstruct(nb)
         finally:

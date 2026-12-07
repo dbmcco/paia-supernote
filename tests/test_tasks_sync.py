@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -48,7 +48,8 @@ async def test_replace_all_pages_uses_shared_recognition_metadata_reset() -> Non
     notebook.metadata.pages = [page.metadata]
 
     with patch("supernotelib.parser.load_notebook", return_value=notebook), \
-         patch("supernotelib.manipulator.reconstruct", return_value=b"reconstructed"):
+         patch("supernotelib.manipulator.reconstruct", return_value=b"reconstructed"), \
+         patch("paia_supernote.page_print.print_page") as print_page:
         result = await sync._replace_all_pages(b"existing-note", [b"lane-rle"])
 
     assert result == b"reconstructed"
@@ -62,8 +63,14 @@ async def test_replace_all_pages_uses_shared_recognition_metadata_reset() -> Non
         assert page.metadata[key] == "0"
     assert page.metadata["RECOGNSTATUS"] == "0"
     assert page.metadata["RECOGNFILESTATUS"] == "0"
-    page.get_layer(0).set_content.assert_called_once_with(b"lane-rle")
-    page.get_layers.return_value[1].set_content.assert_called_once_with(b"")
+    print_page.assert_called_once_with(
+        page,
+        b"lane-rle",
+        width=notebook.get_width(),
+        height=notebook.get_height(),
+        title="Tasks",
+        page_number=1,
+    )
 
 
 @pytest.mark.asyncio

@@ -3,16 +3,18 @@ ABOUTME: Tests for notebook_writer module — append_page_to_notebook accepts pa
 """
 
 import os
-import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from PIL import Image
 
+from paia_supernote import ratta_rle
 from paia_supernote.notebook_writer import append_page_to_notebook
+from paia_supernote.page_print import blank_bitmap
 
-
-FAKE_RLE = b"\xff" * 100  # placeholder RATTA_RLE bytes
+# A real (blank) RATTA_RLE page: print_page renders it into the background PNG.
+FAKE_RLE = ratta_rle.encode(Image.new("L", (1404, 1872), 255))
 
 
 def _make_mock_notebook(tmp_path: Path) -> str:
@@ -26,16 +28,22 @@ def _mock_load_notebook(path: str):
     """Return a fake Notebook object with one page."""
     mock_layer = MagicMock()
     mock_layer.get_name.return_value = "MAINLAYER"
+    mock_bg = MagicMock()
+    mock_bg.get_name.return_value = "BGLAYER"
 
     mock_page = MagicMock()
     mock_page.metadata = {"PAGEID": "OLDID", "RECOGNSTATUS": "0"}
     mock_page.is_layer_supported.return_value = True
     mock_page.get_layer.return_value = mock_layer
-    mock_page.get_layers.return_value = [mock_layer]
+    mock_page.get_layers.return_value = [mock_layer, mock_bg]
+    mock_page.layers = [mock_layer, mock_bg]
+    mock_page.get_totalpath.return_value = None
     mock_page.RECOGNSTATUS_NONE = 0
 
     mock_notebook = MagicMock()
     mock_notebook.get_total_pages.return_value = 1
+    mock_notebook.get_width.return_value = 1404
+    mock_notebook.get_height.return_value = 1872
     mock_notebook.get_page.return_value = mock_page
     mock_notebook.pages = [mock_page]
     return mock_notebook
@@ -136,8 +144,8 @@ class TestAppendPageToNotebook:
         appended_page = mock_nb.pages[-1]
         assert appended_page.metadata["PAGEID"] != original_id
 
-    def test_mainlayer_set_to_rle_bytes(self, tmp_path):
-        """Layer 0 set_content called with the provided RATTA_RLE bytes."""
+    def test_page_goes_into_the_background_and_the_main_layer_is_blank(self, tmp_path):
+        """The page is printed into BGLAYER as a PNG; MAINLAYER gets a blank bitmap."""
         note_path = _make_mock_notebook(tmp_path)
         mock_nb = _mock_load_notebook(note_path)
 
@@ -148,7 +156,11 @@ class TestAppendPageToNotebook:
             append_page_to_notebook(note_path, FAKE_RLE)
 
         appended_page = mock_nb.pages[-1]
-        appended_page.get_layer(0).set_content.assert_called_with(FAKE_RLE)
+        background, main = appended_page.layers[1], appended_page.layers[0]
+        (png,) = background.set_content.call_args[0]
+        assert png.startswith(b"\x89PNG\r\n\x1a\n"), "the page goes into the background"
+        main.set_content.assert_called_once_with(blank_bitmap(1404, 1872))
+        assert appended_page.metadata["PAGESTYLE"] == "user_pdf_paia_2"
 
 
 class TestAppendKeepsWhatTheDeviceSees:

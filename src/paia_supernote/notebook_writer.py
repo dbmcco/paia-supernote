@@ -17,6 +17,7 @@ from .notebook_serializer import (
     load_notebook_preserving,
     reconstruct_preserving,
 )
+from .page_print import print_page
 
 OFFSET_FIELDS = (
     "RECOGNTEXT",
@@ -53,7 +54,7 @@ def append_page_to_notebook(
     Args:
         note_source: Either an absolute path to the existing .note file (str or Path),
                      or the raw bytes of the .note file (downloaded from cloud).
-        ratta_rle_bytes: RATTA_RLE-encoded bitmap for the new page's MAINLAYER.
+        ratta_rle_bytes: RATTA_RLE-encoded bitmap; it becomes the new page's background.
 
     Returns:
         Raw bytes of the modified .note with the new page appended.
@@ -100,16 +101,16 @@ def _append_from_path(note_path: str, ratta_rle_bytes: bytes) -> bytes:
     clear_page_sections(template_page)
     clear_recognition_metadata(template_page)
 
-    # Replace MAINLAYER (layer 0) with our RATTA_RLE bytes
+    # Replace the page's background with our text; the main layer is left empty for
+    # his pen (page_print keeps its render when the page already carries strokes).
     if template_page.is_layer_supported():
-        template_page.get_layer(0).set_content(ratta_rle_bytes)
-        # Clear non-background layers so we don't carry over handwriting
-        layers = template_page.get_layers()
-        for i in range(1, len(layers)):
-            layer = layers[i]
-            name = layer.get_name()
-            if name and name != "BGLAYER":
-                layer.set_content(b"")
+        print_page(
+            template_page,
+            ratta_rle_bytes,
+            width=notebook.get_width(),
+            height=notebook.get_height(),
+            page_number=notebook.get_total_pages() + 1,
+        )
     else:
         # Legacy format: content stored directly on the page
         template_page.set_content(ratta_rle_bytes)
