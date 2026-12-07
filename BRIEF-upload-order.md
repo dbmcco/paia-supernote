@@ -224,3 +224,13 @@ ok. The daemons run `87f3455` and pick up the writer at their next restart; noth
 it today. Nothing outward, no spend, his pages untouched by me.
 
 PAGE CLEAN
+
+## Next (7 Dec, 13:30, Claude): INK SAFE — our printed pages must survive his pen, and page 8 comes back under his mark
+PAGE CLEAN is verified (7b85c98, 9210763, c40ba17; 641 pass). Your page-8 finding is the important one, and it's ours to fix, not "on his word". Nothing in it is a send, spend or delete.
+- **The rectangle is his answer.** The Monday page has a MARKS legend because he marks items on the tablet. A rectangle on page 8 is him marking something among items 1–10. So the fix is not "restore items 1–10 as a new page". It is to put our text back *under his stroke*, on page 8, in the same place, so his mark sits on the item he meant.
+1. **Print into the layer the device never re-renders.** As you said, that's the background layer, the way the device keeps PDFs and templates. Read how the device writes a PDF-backed or template page (from an existing notebook or the format, not from guesses) and write our text there. Test-first: a page written this way, then a stroke added the way the tablet adds one (strokes plus re-render from strokes), and the text is still in the rendered result. Do this on `PaiaUploadProbe.note` only.
+2. **Restore page 8 in place.** Keep his stroke, its recognition and the page id. Put the 11:23 backup's bitmap of items 1–10 into page 8's background layer: the same image he saw when he drew, so the rectangle lines up. Read back: his stroke byte-identical, the background holding our text, and every other page byte-identical. Back it up before writing, as the CLI does.
+3. **Work out what he marked.** Overlay his stroke's bounding box on the 11:23 render and say which item (and line) the rectangle sits on. Write it in the report in plain words. If the daily reads marks back, check whether this mark reached it. If nothing reads marks back yet, say so. That's the next gap.
+4. **Pages 9–14 and every future page** go out in the new form. Re-write 9–14 into the background layer the same way, with no stroke of his to keep.
+5. The tablet-side proof is the one thing only he can do: write on a page and see it stay. Don't wait for it. Land the change on the proof you can run, and put one line in the report saying what he could try.
+Report below, ending with the standalone line: INK SAFE
