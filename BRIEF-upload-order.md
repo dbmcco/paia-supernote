@@ -135,3 +135,34 @@ FIX LIVE
 FIX LIVE is verified: the daemons have run on the fix since 09:29:53, the pipx CLI snapshot is replaced, the conflict copy is archived, and the Monday page is in. Good find on the CLI.
 The cut-off page is not his call. It is the daily's own output, clipped by our bug, and appending the rest to his notebook sends nothing outward, spends nothing and deletes nothing. Finish it now: append the remaining lines of `runs/monday-page-2026-12-07.txt` (from item 11 on) with the paginated CLI (`b8d3d76`), once, and read it back. Pages 1–8 must stay byte-identical, and the new page(s) must render the rest. Then check whether the daily itself (`intent-command-v2/scripts/daily`) calls the CLI and so picks up pagination next Monday, or holds its own copy of the render. Make sure next Monday's page is whole.
 Report below, ending with the standalone line: PAGE WHOLE
+
+## Report (7 Dec, Avery): PAGE WHOLE
+
+**The rest is in.** Lines 16–90 of `runs/monday-page-2026-12-07.txt` (item 11 through the MARKS legend; 75
+lines, 952 words) appended once through the paginated CLI (`b8d3d76`), same arguments as the daily
+(`append Mgmt.note --agent v2`): `pages_appended: 6`, one upload, 22 s, the CLI's sha256 read-back
+passing, pre-append backup at `~/.paia/supernote/backups/20261207T162116Z/Mgmt.note`.
+
+**Read back from the cloud:** 14 pages, sha256 `773cc5de4f7b3b3a`, 5,987,930 bytes. Pages 1–8
+byte-identical to the pre-append backup in every section **and** bitmap. Pages 9–14: no sections, new
+PAGEIDs, each pixel-identical to its rendered chunk under the CLI's own interpreter; every one of the 952
+words present. Looked at the renders: page 9 opens with the whole of item 11, page 14 closes with the last
+items, MON–FRI, the MARKS legend and "— v2". Same file id since; no staging, nothing conflicting in root.
+
+**Next Monday is whole by construction.** `scripts/daily` → `reg monday-page-step` → `SUPERNOTE_CMD` is
+the absolute `~/.local/bin/supernote` (PATH-independent) → the pipx venv, now an editable install of the
+repo → `cmd_append` paginates (checked in that interpreter). The daily holds no render of its own. Today's
+marker is set, so nothing appends today again.
+
+**Three notes, none blocking:**
+- Pagination packs by display line, so an item can straddle a page break (23 splits across 9/10) — the
+  service's write route behaves the same. Item-aware packing is a small follow-up if he wants it.
+- The pipx venv resolved **Pillow 13.0.0** against the repo lock's 12.2.0, so the daily's pages wrap a
+  word differently from the daemons' renders (that was this morning's "50 bytes"). Harmless; pin it next
+  time the pipx install is touched.
+- ★ and ✗ in the MARKS legend render as boxes — the body font has no glyphs for them. Pre-existing, cosmetic.
+
+No code changed this turn; the daemons need no restart (the organizer's write route is in `87f3455`;
+`cmd_append` and `archive_file` are CLI/script-only). Nothing outward, no spend, his pages untouched.
+
+PAGE WHOLE
