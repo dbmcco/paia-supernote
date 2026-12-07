@@ -265,7 +265,9 @@ def test_a_page_with_every_legend_mark_and_a_box(tmp_path) -> None:
     box = by_meaning["mark:['rectangle']"][0]
     assert [(i["n"], i["coverage"]) for i in box.items] == [(2, "inside")]
     underline = by_meaning["mark:['line']"][0]
-    assert [(i["n"], i["coverage"]) for i in underline.items] == [(1, "clipped")]
+    assert [(i["n"], i["coverage"]) for i in underline.items] == [(1, "marked")], (
+        "a thin mark goes to the nearest line"
+    )
     for m in marks:
         assert m.key.startswith(m.page_id + ":") and m.page_id
     assert len({m.key for m in marks}) == len(marks)
@@ -323,3 +325,27 @@ def test_pages_that_are_not_ours_are_left_alone(tmp_path) -> None:
         ),
     )
     assert read_marks(marked, [layout], "Mgmt.note") == []
+
+
+def test_a_box_spans_the_lines_it_contains_clips_the_rest_and_ignores_a_graze(
+    tmp_path,
+) -> None:
+    """His box of 7 Dec 2026: it starts above item 5's ink, spans items 5 and 6 whole,
+    cuts item 7 at its bottom edge and grazes item 4's last rows by 9 px."""
+    data, layout = printed_page(tmp_path)
+    bands = {it["n"]: it["bbox"] for it in layout["pages"][0]["items"]}
+    assert bands[1][3] <= bands[2][1] < bands[3][1] < bands[4][1]
+    # a box over the right half of the column: from 25 px above item 2 to inside item 3
+    x_half = (bands[2][0] + bands[2][2]) // 2 + 300
+    box = (x_half, bands[2][1], x_half + 273, bands[3][1] + 60)
+    marked = with_marks(data, [make_stroke(box)], make_recognition(["rectangle"]))
+    (mark,) = read_marks(marked, [layout], "Mgmt.note")
+    assert [(i["n"], i["coverage"]) for i in mark.items] == [
+        (2, "inside"),
+        (3, "clipped"),
+    ]
+    # a graze: a box whose edge takes 5 px off item 1's band covers item 1 not at all
+    graze = (bands[1][0], bands[1][3] - 5, bands[1][2], bands[2][3] + 5)
+    marked = with_marks(data, [make_stroke(graze)], make_recognition(["rectangle"]))
+    (mark,) = read_marks(marked, [layout], "Mgmt.note")
+    assert [(i["n"], i["coverage"]) for i in mark.items] == [(2, "inside")]

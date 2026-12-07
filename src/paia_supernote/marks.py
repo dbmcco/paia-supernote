@@ -470,21 +470,49 @@ def _line_height(layout_page: dict) -> int:
 
 
 def _items_for(bbox, layout_page: dict) -> list[dict]:
+    """The items a stroke covers.
+
+    A glyph (up to 1.6 line heights) marks the line its centre sits in. A thin, wide
+    stroke (an underline) marks the line nearest to it. Anything else is a box: it
+    covers, as "inside", every item whose band lies within its vertical span (where
+    it starts and ends is what he drew; a narrow box that cuts the text sideways still
+    boxes those lines), and, as "clipped", every item it overlaps by a quarter of the
+    item's height or more. A graze of a few rows is nothing.
+    """
     if bbox is None:
         return []
     x0, y0, x1, y1 = bbox
     lh = _line_height(layout_page)
-    small = (x1 - x0) <= SMALL_GLYPH_LINES * lh and (y1 - y0) <= SMALL_GLYPH_LINES * lh
     hits: list[tuple[int, str]] = []
+    distances: list[tuple[float, int]] = []
+    small = (x1 - x0) <= SMALL_GLYPH_LINES * lh and (y1 - y0) <= SMALL_GLYPH_LINES * lh
+    thin = (y1 - y0) <= 0.35 * lh and (x1 - x0) > 0.35 * lh
     for item in layout_page.get("items", []):
         ix0, iy0, ix1, iy1 = item["bbox"]
+        if not (x0 < ix1 and ix0 < x1):
+            continue
+        cy = (y0 + y1) / 2
         if small:
-            cy = (y0 + y1) / 2
             if iy0 <= cy < iy1 and x0 >= ix0 - 2 * lh:
                 hits.append((item["n"], "marked"))
-        elif x0 < ix1 and ix0 < x1 and y0 < iy1 and iy0 < y1:
-            inside = x0 <= ix0 + 8 and y0 <= iy0 + 8 and x1 >= ix1 - 8 and y1 >= iy1 - 8
-            hits.append((item["n"], "inside" if inside else "clipped"))
+            continue
+        if thin:
+            distance = 0 if iy0 <= cy < iy1 else min(abs(cy - iy0), abs(cy - iy1))
+            if distance <= lh:
+                hits.append((item["n"], "marked"))
+                distances.append((distance, item["n"]))
+            continue
+        overlap = min(y1, iy1) - max(y0, iy0)
+        if overlap <= 0:
+            continue
+        if y0 <= iy0 + 8 and y1 >= iy1 - 8:
+            hits.append((item["n"], "inside"))
+        elif overlap >= 0.25 * (iy1 - iy0):
+            hits.append((item["n"], "clipped"))
+    if (
+        thin and hits
+    ):  # the nearest line; an underline under a line sits in the gap below it
+        hits = [(min(distances)[1], "marked")]
     by_n = {item["n"]: item for item in layout_page.get("items", [])}
     return [
         {
@@ -602,7 +630,7 @@ class MarksLedger:
         self.conn = sqlite3.connect(str(path))
         self.conn.execute(
             "create table if not exists marks_seen (key text primary key, "
-                "notebook text, "
+            "notebook text, "
             "page_id text, description text, read_at text)"
         )
         self.conn.commit()

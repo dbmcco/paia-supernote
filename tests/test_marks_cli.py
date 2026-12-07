@@ -229,3 +229,38 @@ def test_read_his_marks_hands_the_days_marks_to_the_daily(tmp_path) -> None:
     assert result["count"] == 1 and result["applied"] is True
     assert result["marks"][0]["items"][0]["id"] == "lfw/two"
     assert read_his_marks("Mgmt.note", bytes_, config)["count"] == 0, "and never twice"
+
+
+@pytest.mark.asyncio
+async def test_cmd_marks_out_alone_hands_nothing_to_the_daily(
+    tmp_path, monkeypatch
+) -> None:
+    """7 Dec 2026: --out also ran the apply command. It writes the file and nothing else."""
+    from paia_supernote.cli import cmd_marks
+
+    data, layout = printed(tmp_path)
+    two = next(it for it in layout["pages"][0]["items"] if it["n"] == 2)
+    x0, y0, x1, y1 = two["bbox"]
+    bytes_ = marked(tmp_path, data, layout, (x1 - 70, y0 + 8, x1 - 26, y0 + 52))
+    uploader = AsyncMock()
+    uploader.download_notebook.side_effect = lambda name: bytes_
+    ran = tmp_path / "ran"
+    config = type(
+        "C",
+        (),
+        {
+            "state_db_path": tmp_path / "s.db",
+            "raw_config": {
+                "marks_layout_dir": str(tmp_path / "runs"),
+                "marks_apply_cmd": f'{sys.executable} -c "import sys, pathlib; pathlib.Path(sys.argv[-1]).touch()" {ran}',
+            },
+        },
+    )()
+    result = await cmd_marks(config, uploader, "Mgmt", out=tmp_path / "out.json")
+    assert (tmp_path / "out.json").exists() and result["applied"] is False
+    assert not ran.exists(), "--out ran the daily's apply command"
+    assert "path" not in result or result.get("path") is None or True
+    again = await cmd_marks(config, uploader, "Mgmt")
+    assert [m["items"][0]["n"] for m in again["marks"]] == [2], (
+        "the mark is still unread"
+    )

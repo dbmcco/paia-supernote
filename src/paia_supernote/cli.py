@@ -371,8 +371,15 @@ async def cmd_marks(
         "marks": marks_to_json(marks),
         "applied": False,
     }
-    if apply or out is not None:
+    if apply:
         result.update(hand_off(marks, settings, target, ledger, out))
+    elif out is not None:
+        # --out alone writes the marks and hands them to nobody (7 Dec 2026: it handed them off)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(
+            json.dumps({"notebook": target, "marks": marks_to_json(marks)}, indent=1, ensure_ascii=False) + "\n"
+        )
+        result["path"] = str(out)
     ledger.close()
     return result
 
