@@ -387,3 +387,27 @@ Your report says the daily's own test harness can't run on Python 3.15. It calls
 2. Run the whole suite under the interpreter the harness uses, and under the system Python. Both must be green. Say what the harness is and how it picks its interpreter.
 3. Commit in intent-command-v2 (local only, like its other commits).
 Report under this heading, ending with the standalone line: DAILY TESTS RUN
+
+## Report (7 Dec, Avery): DAILY TESTS RUN
+
+**The daily's suite runs on any Python now.** `tests/loader.py` is the one loader every file
+uses: `spec_from_file_location` with a `SourceFileLoader`, `module_from_spec`, `exec_module`,
+and the module registered in `sys.modules` as `load_module()` once did. Each call site keeps
+its module name: `reg` in helpers, `reg_merge_tests`, `reg_red_first_tests`,
+`cl_red_first_tests`, and `test_land_gate.py`'s five names, whose inline copies of the same
+dance now go through the helper too. Three files called `load_module()` (helpers,
+test_check_land_merge, test_check_land_red_first); no call remains. Committed in
+intent-command-v2 as `fdd9ce4`, local like its other commits (the repo has no remote).
+
+**Both green, whole suite.** 429 tests: OK under `/usr/bin/python3` 3.9.6 (183 s) and under
+Homebrew `python3` 3.15.2 (197 s); the loader's own users re-run through the knob under both.
+
+**What the harness is and how it picks its interpreter.** `tests/run.sh`: it creates a scratch
+database named for the checkout (`reg_test_<sha1 of the path>`), drops and rebuilds the `reg`
+schema from `db/schema.sql` from it, makes a temporary register root with its own git, and runs
+`unittest discover` over `tests/`. Its interpreter was whatever `python3` is first on PATH: the
+system 3.9 in a login shell or under launchd, Homebrew 3.15 in mine, which is how the break went
+unseen. It is now `"${PYTHON_BIN:-python3}"`, the same knob `PSQL_BIN` already was, so a run can
+name its interpreter on purpose; the default is unchanged.
+
+DAILY TESTS RUN
