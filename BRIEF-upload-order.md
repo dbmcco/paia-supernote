@@ -305,3 +305,76 @@ You may write in `~/projects/personal/intent-command-v2` (the daily, `scripts/da
 4. Each stroke is read once (key it on the page id and the stroke's own id or hash), so re-reading the notebook never answers twice.
 5. Test-first, with a fixture page carrying one of each legend mark plus a box. Then run it live on today's page 8: show the note that landed on item 6, and that nothing else changed.
 Report below, ending with the standalone line: MARKS READ
+
+## Report (7 Dec, Avery): MARKS READ
+
+**His box is in the record as his.** Three signals, kind braydon, source braydon, weight 2
+(ids 419160–419162), one each on items 5, 6 and 7 of today's page: "his rectangle on item 5 and
+item 6 and item 7 as clipped (the device saw rectangle) (Mgmt.note page 8)". Nothing else
+changed: no call to mgmt (all three work items still queued), no upload, the notebook untouched
+by this. Read once: the ledger holds the mark's key (page id + its box rounded to 4 px); a read
+now says "no new marks".
+
+**Where each item is, from print time** (`c4396da` here; `eef1dfd` in the daily). `layout_content`
+paginates and returns, with each page's text, the band every physical line occupies, measured as
+`render_page` measures it (test: the page's ink lies inside the union of the bands and every line
+has ink in its own). `supernote append --items <json> --layout-out <path>` takes the daily's
+numbered lines with their record ids and writes the layout beside the run, with the PAGEIDs read
+back from the uploaded bytes. The Monday step prints from one read of the desk's model
+(`scripts/monday_page_model.py`, under the desk's interpreter; the desk repo untouched): the page
+text and, for every numbered line, the record it came from (his work rows, then the Need me
+calls), each line checked against the text. Next Monday's run writes
+`runs/monday-page-<date>.layout.json`. Page metadata: the format has no free field the device is
+known to keep, so the layout lives beside the run, keyed by page id.
+
+**Today's pages, printed before layouts existed, were measured, not guessed.** Each page's ink
+bands (what he saw) matched in order to the text: every display line rendered on its own and
+compared to its band by height, ink edges and ink weight (two Pillow versions put one line's
+pixels in different places); where the old interpreter broke a line at another word (line 40,
+page 10), the split was found by trying the line's prefixes. Every band on pages 8–14 matched;
+the ids were accepted only where the 05:00 line equals the model's line (37 of 37). The
+measurement corrected my thumbnail reading: his box starts above item 5's ink and spans items 5
+and 6 whole, cuts item 7 at its bottom edge (its band 1168–1280 against 1228), and grazes item
+4's last 9 rows. So the notes say 5 and 6 inside, 7 clipped, where I had written 5 clipped.
+
+**Reading marks** (`f8ba07f`, `d997980`). When a listed notebook changes, the organizer reads our
+pages (a `user_pdf_` background is how it knows they are ours): each stroke's box from the
+device's stroke record, its recognition from the device's iink file (shapes and words, objects
+paired with strokes in file order), both mapped to items. A glyph marks the line its centre sits
+in; a box covers as inside the items whose bands lie in its span and clips those it overlaps by a
+quarter; an underline goes to the nearest line; a graze is nothing. Legend marks take their
+meanings (★ do, ✗ kill, → next week, ? ask me; the device's own five-star too); anything else is
+his mark on item N, kept with what the device saw, given no meaning. Read once by page id and
+box rounded to 4 px: the tablet re-encodes stroke bytes on a re-save, so bytes are no identity.
+Test-first on a printed page with one of each legend mark plus a box, a box over three items, a
+graze, a stroke over nothing, a re-save as the same mark, handwriting pages left alone. Config:
+`[marks]` in `~/.paia/supernote/config.toml` (layout_dir = the daily's runs/, notebooks =
+Mgmt.note, apply_cmd = the daily's `reg marks-apply` by absolute path); the file before it is
+`config.toml.2026-12-07.before-marks`.
+
+**Applying** (`eef1dfd`, daily). A legend mark on a call answers it through `mgmt task answer`
+as him (`MGMT_ACTOR=braydon`): ★ do, ✗ kill. `?` answers "ask me" and files a needs-you item
+carrying the question, which closes the way every needs-you item closes. `→` is a note: the call
+stays open and comes back on the page. Any other mark, and any mark on a work item, is a note on
+that item, kind braydon, source braydon, his, quoting what the device recognised. Every action is
+keyed on mark and item, so the record never takes one twice; a failed answer exits 1, files one
+failure signal, and the notebook leaves the mark unread for the next read. Nine tests there; the
+Monday step's ten updated; 429 pass under the system Python (the daily's harness breaks on
+Python 3.15's removal of `SourceFileLoader.load_module`, pre-existing). The daily's repo has no
+remote; its commit is local, as its own commits are.
+
+**A fault of mine on the way.** My "dry" run applied: `--out` also handed the marks to the daily.
+The outcome is what the live run was for, and nothing else moved; the flag is fixed (`--out`
+writes the file, only `--apply` hands off) and a test pins it.
+
+**For him to try, and the one thing I could not sample.** Write ★, ✗, → or ? beside an item on
+next Monday's page, or on `PaiaUploadProbe.note` page 3; the next sync should answer or note it.
+Today's page gave the device's recognition of a rectangle only, so the legend meanings are keyed
+on it saying `text: ?`, `x`, `->`, `*`/`★`, or a `star` shape. A glyph it reads differently lands
+as "his mark" with what it saw, never as a wrong answer; if one does, say what you drew and I add
+its reading.
+
+**Daemons**: restarted 15:07:20 on the final code and config, all four back under launchd,
+organizer `:8766` LISTEN + HTTP 200. 670 passed here.
+
+MARKS READ
