@@ -49,9 +49,7 @@ def test_the_marks_legend_renders_the_real_glyphs() -> None:
         x = w.MARGIN + run[2]
         box = (x - 6, y - 6, x + int(font.getlength(mark)) + 6, y + 90)
 
-        expected = as_page_bitmap(
-            w, _marked_page(page.size, (x, y), mark, font)
-        )
+        expected = as_page_bitmap(w, _marked_page(page.size, (x, y), mark, font))
         on_page = page.crop(box)
         assert ImageChops.difference(on_page, expected.crop(box)).getbbox() is None, (
             f"{mark} on the page is not the fallback font's glyph at its run position"
@@ -70,7 +68,9 @@ def _marked_page(size, xy, mark: str, font) -> Image.Image:
 
 
 def test_lines_without_missing_glyphs_render_exactly_as_before(monkeypatch) -> None:
-    plain = "1. Publish: put the first fieldnote out, and → next week · ? ask me\n2. tail"  # noqa: E501
+    plain = (
+        "1. Publish: put the first fieldnote out, and → next week · ? ask me\n2. tail"  # noqa: E501
+    )
     _, before = page_image("v2", plain)
     monkeypatch.setattr(SupernoteWriter, "GLYPH_FALLBACK_FONTS", ())
     w = SupernoteWriter()
