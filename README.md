@@ -48,6 +48,20 @@ cd paia-supernote
 uv sync          # or: pip install -e ".[dev]"
 ```
 
+#### The `supernote` command (what the daily's Monday page step runs)
+
+The CLI runs outside the repo's venv, so it has to hold the versions `uv.lock` pins —
+otherwise its pages render differently from the daemons'. Install it from the checkout
+under the lock and check it:
+
+```bash
+scripts/install-cli.sh          # uv tool install, constrained by an export of uv.lock
+scripts/install-cli.sh --check  # every installed version matches uv.lock
+```
+
+Do not `pipx install` this project: pipx resolves dependencies on its own and drifts
+from the lock (7 Dec 2026: Pillow 13.0.0 against the lock's 12.2.0).
+
 ### Configure
 
 Create `~/.paia/supernote/config.toml`:

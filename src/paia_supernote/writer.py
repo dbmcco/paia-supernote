@@ -131,11 +131,12 @@ class SupernoteWriter:
     def _units(content: str) -> list[list[str]]:
         """Group body lines into units that stay on one page.
 
-        A unit starts at the first line, at the first line after a blank one, or at a line
-        indented no deeper than the line above it; a deeper-indented line joins the unit above
-        (the daily's ``rec:`` line under its numbered item). Blank lines close the unit above
-        them. On the Monday page that makes each numbered item, each ``Landed:`` bullet and the
-        legend a unit, and keeps the ``Landed:`` heading with its first bullet.
+        A unit starts at the first line, at the first line after a blank one, or at a
+        line indented no deeper than the line above it; a deeper-indented line joins
+        the unit above (the daily's ``rec:`` line under its numbered item). Blank lines
+        close the unit above them. On the Monday page that makes each numbered item,
+        each ``Landed:`` bullet and the legend a unit, and keeps the ``Landed:`` heading
+        with its first bullet.
         """
         units: list[list[str]] = []
         prev_indent = 0
@@ -469,7 +470,7 @@ class SupernoteWriter:
         return hit[1]
 
     def _fallback_font(self, primary):
-        """A same-size font from GLYPH_FALLBACK_FONTS, or None if none is installed."""
+        """A same-size font from GLYPH_FALLBACK_FONTS, or None if there is none."""
         key = (getattr(primary, "path", ""), getattr(primary, "size", 0))
         if key not in self._fallback_fonts:
             self._fallback_fonts[key] = None
