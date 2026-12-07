@@ -38,7 +38,7 @@ def replace_steps(uploader: SupernoteUploader, **overrides):
     quiet = {
         "_ensure_authenticated": AsyncMock(),
         "_find_blocking_sibling_names": AsyncMock(return_value=[]),
-        "_discard_stale_staging": AsyncMock(),
+        "_settle_staging": AsyncMock(),
         "_verify_cloud_copy": AsyncMock(return_value=True),
         "_rename_cloud_file": AsyncMock(),
         "_wait_for_target_absent": AsyncMock(),
@@ -142,7 +142,9 @@ class TestSupernoteUploader:
             result = await uploader.upload_notebook(mock_note_file, "Quick.note")
             assert result is True
             steps._ensure_authenticated.assert_awaited_once()
-            steps._find_blocking_sibling_names.assert_awaited_once_with("Quick.note")
+            steps._find_blocking_sibling_names.assert_awaited_once_with(
+                "Quick.note", directory_id=ROOT_ID
+            )
             steps._initiate_upload.assert_awaited_once()
             steps._upload_to_s3.assert_awaited_once()
             steps._finish_upload.assert_awaited_once()
@@ -152,7 +154,9 @@ class TestSupernoteUploader:
             steps._rename_cloud_file.assert_awaited_once_with(
                 staging_name_for("Quick.note"), "Quick.note"
             )
-            steps._wait_for_stable_single_target.assert_awaited_once_with("Quick.note")
+            steps._wait_for_stable_single_target.assert_awaited_once_with(
+                "Quick.note", directory_id=ROOT_ID
+            )
 
     @pytest.mark.asyncio
     async def test_upload_notebook_blocks_when_conflict_or_numbered_copy_exists(
@@ -163,6 +167,10 @@ class TestSupernoteUploader:
 
         with (
             patch.object(uploader, "_ensure_authenticated", new_callable=AsyncMock),
+            patch.object(uploader, "_settle_staging", new_callable=AsyncMock),
+            patch.object(
+                uploader, "_resolve_notebook_location", new_callable=AsyncMock, return_value=(None, ROOT_ID)
+            ),
             patch.object(
                 uploader,
                 "_find_blocking_sibling_names",
@@ -1471,6 +1479,90 @@ class TestUploadNeverLeavesZeroCopies:
         assert cloud.names() == ["Mgmt.note", staging_name_for("Mgmt.note")]
         assert cloud.bytes_of("Mgmt.note") == b"old-mgmt-bytes"
         assert "/api/file/delete" not in cloud.endpoints()
+
+    @pytest.mark.asyncio
+    async def test_conflict_copy_in_another_folder_does_not_block_the_upload(
+        self, uploader, tmp_path
+    ):
+        """An archived conflict copy is history, not an ambiguity in the folder.
+
+        The guard walked every subfolder, so a conflict copy moved to
+        Note/_archive/ went on refusing every upload of the notebook.
+        """
+        archived = "Mgmt_CONFLICT_20261207072326524.note"
+        cloud = FakeCloud(
+            {"Mgmt.note": b"old-mgmt-bytes"},
+            subfolders={"_archive": {archived: b"the-morning-restore"}},
+        )
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            assert await uploader.upload_notebook(str(local), "Mgmt.note") is True
+
+        assert cloud.names() == ["Mgmt.note", archived]
+        assert cloud.bytes_of("Mgmt.note") == b"new-mgmt-bytes"
+        assert cloud.bytes_of(archived) == b"the-morning-restore"
+
+    @pytest.mark.asyncio
+    async def test_conflict_copy_in_the_notebooks_own_folder_still_blocks(
+        self, uploader, tmp_path
+    ):
+        cloud = FakeCloud(
+            {"Mgmt.note": b"old-mgmt-bytes", "Mgmt_CONFLICT_1.note": b"rival"}
+        )
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            with pytest.raises(SupernoteUploadConflictError, match="blocking cloud copies"):
+                await uploader.upload_notebook(str(local), "Mgmt.note")
+
+        assert "/api/file/upload/apply" not in cloud.endpoints()
+
+    @pytest.mark.asyncio
+    async def test_stale_staging_with_no_target_is_recovered_not_discarded(
+        self, uploader, tmp_path
+    ):
+        """A leftover staging copy with no target is the only copy: it takes
+        the name before anything else happens (bytes match: nothing to upload)."""
+        staging = staging_name_for("Mgmt.note")
+        cloud = FakeCloud({staging: b"new-mgmt-bytes"})
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            assert await uploader.upload_notebook(str(local), "Mgmt.note") is True
+
+        assert cloud.names() == ["Mgmt.note"]
+        assert cloud.bytes_of("Mgmt.note") == b"new-mgmt-bytes"
+        assert "/api/file/delete" not in cloud.endpoints()
+
+    @pytest.mark.asyncio
+    async def test_stale_staging_with_other_bytes_is_recovered_then_replaced(
+        self, uploader, tmp_path
+    ):
+        """The leftover goes under the real name first, then the normal
+        replace runs on top of it; a delete only ever follows a read-back."""
+        staging = staging_name_for("Mgmt.note")
+        cloud = FakeCloud({staging: b"earlier-attempt"})
+        local = tmp_path / "Mgmt.note"
+        local.write_bytes(b"new-mgmt-bytes")
+
+        auth, api, http = self._wired(uploader, cloud)
+        with auth, api, http:
+            assert await uploader.upload_notebook(str(local), "Mgmt.note") is True
+
+        assert cloud.names() == ["Mgmt.note"]
+        assert cloud.bytes_of("Mgmt.note") == b"new-mgmt-bytes"
+        order = cloud.events
+        first_rename = order.index("/api/file/rename")
+        assert first_rename < order.index("/api/file/upload/apply")
+        assert order.index("/api/file/download/url") < order.index("/api/file/delete")
+        assert order.count("/api/file/rename") == 2  # recover, then the swap
 
     @pytest.mark.asyncio
     async def test_rename_diverted_to_a_conflict_copy_fails_closed_with_the_recipe(

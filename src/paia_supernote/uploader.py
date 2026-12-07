@@ -274,20 +274,26 @@ class SupernoteUploader:
         async with _upload_lock(target_name):
             await self._ensure_authenticated()
 
-            blocking_siblings = await self._find_blocking_sibling_names(target_name)
+            staging_name = staging_name_for(target_name)
+            # A leftover staging copy with no target beside it is the only
+            # copy of the last attempt: it takes the real name before anything
+            # else, so the cloud never goes without one.
+            await self._settle_staging(staging_name, target_name)
+
+            # Resolve the notebook's current folder so the upload writes back to
+            # the same folder (cos/, know/), not a new copy in the root. New
+            # notebooks default to the root Note folder. Conflict and numbered
+            # copies only count in that folder: one archived elsewhere is
+            # history, not an ambiguity.
+            file_id, directory_id = await self._resolve_notebook_location(target_name)
+            blocking_siblings = await self._find_blocking_sibling_names(
+                target_name, directory_id=directory_id
+            )
             if blocking_siblings:
                 joined = ", ".join(blocking_siblings)
                 raise SupernoteUploadConflictError(
                     f"{target_name} has blocking cloud copies: {joined}"
                 )
-
-            staging_name = staging_name_for(target_name)
-            await self._discard_stale_staging(staging_name)
-
-            # Resolve the notebook's current folder so the upload writes back to
-            # the same folder (cos/, know/), not a new copy in the root. New
-            # notebooks default to the root Note folder.
-            file_id, directory_id = await self._resolve_notebook_location(target_name)
             local_bytes = Path(notebook_path).read_bytes()
 
             # 1. Stage: the new bytes under the staging name, old copy untouched.
@@ -316,7 +322,9 @@ class SupernoteUploader:
                 await self._delete_by_ids([file_id])
                 await self._wait_for_target_absent(target_name)
             await self._rename_cloud_file(staging_name, target_name)
-            await self._wait_for_stable_single_target(target_name)
+            await self._wait_for_stable_single_target(
+                target_name, directory_id=directory_id
+            )
 
             return True
 
@@ -464,10 +472,20 @@ class SupernoteUploader:
             return None, self.NOTE_FOLDER_ID
         return str(entry["id"]), str(entry["_directoryId"])
 
-    async def _find_blocking_sibling_names(self, target_name: str) -> list[str]:
-        """Return conflict or numbered copies for target_name across the Note tree."""
+    async def _find_blocking_sibling_names(
+        self, target_name: str, *, directory_id: str | None = None
+    ) -> list[str]:
+        """Return conflict or numbered copies for target_name.
+
+        Scoped to ``directory_id`` when given (the notebook's own folder: the
+        cloud's duplicate and conflict naming is per folder, so a copy in
+        another folder cannot collide with it); the whole Note tree otherwise.
+        """
         stem = target_name.removesuffix(".note")
-        files = await self.list_note_files_recursive()
+        if directory_id is not None:
+            files = await self._list_folder(directory_id)
+        else:
+            files = await self.list_note_files_recursive()
         return sorted(
             {
                 str(f.get("fileName") or "")
@@ -876,11 +894,15 @@ class SupernoteUploader:
             await asyncio.sleep(self.ABSENT_POLL_SECONDS)
         raise RuntimeError(f"{target_name} still exists after delete")
 
-    async def _wait_for_stable_single_target(self, target_name: str) -> None:
+    async def _wait_for_stable_single_target(
+        self, target_name: str, *, directory_id: str | None = None
+    ) -> None:
         """Verify the upload settled as exactly one target and no generated siblings."""
         await asyncio.sleep(self.SETTLE_SECONDS)
         exact_ids = await self._find_file_ids(target_name)
-        blocking_siblings = await self._find_blocking_sibling_names(target_name)
+        blocking_siblings = await self._find_blocking_sibling_names(
+            target_name, directory_id=directory_id
+        )
         if len(exact_ids) != 1 or blocking_siblings:
             details = {
                 "exact_count": len(exact_ids),
@@ -904,16 +926,18 @@ class SupernoteUploader:
                 f"{details}{hint}"
             )
 
-    async def _discard_stale_staging(self, staging_name: str) -> None:
-        """Remove a staging copy a previous, interrupted replace left behind.
+    async def _settle_staging(self, staging_name: str, target_name: str) -> None:
+        """Deal with a staging copy a previous, interrupted replace left behind.
 
         The staging name is this module's own (``staging_name_for``); nothing
-        else writes it, so any copy of it is a leftover and never his only
-        copy of anything. A copy younger than ``STALE_STAGING_SECONDS`` is
-        another process's replace in flight, though, and is left alone: the
-        upload refuses rather than race it.
+        else writes it. A copy younger than ``STALE_STAGING_SECONDS`` is another
+        process's replace in flight and is left alone: the upload refuses
+        rather than race it. A stale one beside its target is a leftover and
+        is removed. A stale one with no target beside it is the only copy of
+        the last attempt: it takes the real name first (so the cloud never goes
+        without a copy), and the replace runs on top of it.
         """
-        stale_ids: list[str] = []
+        stale: list[tuple[str, int]] = []  # (id, updateTime ms)
         fresh_age: float | None = None
         for entry in await self.list_note_files_recursive():
             if entry.get("isFolder") != "N" or entry.get("fileName") != staging_name:
@@ -921,7 +945,7 @@ class SupernoteUploader:
             updated_ms = int(entry.get("updateTime") or 0)
             age = time.time() - updated_ms / 1000 if updated_ms else 0.0
             if age >= self.STALE_STAGING_SECONDS:
-                stale_ids.append(str(entry["id"]))
+                stale.append((str(entry["id"]), updated_ms))
             else:
                 fresh_age = age if fresh_age is None else min(fresh_age, age)
         if fresh_age is not None:
@@ -929,8 +953,19 @@ class SupernoteUploader:
                 f"{staging_name} was updated {fresh_age:.0f}s ago: another upload "
                 f"of this notebook is in flight; not touching it"
             )
-        if stale_ids:
-            await self._delete_by_ids(stale_ids)
+        if not stale:
+            return
+        if await self._resolve_notebook_entry(target_name) is not None:
+            await self._delete_by_ids([file_id for file_id, _ in stale])
+            await self._wait_for_target_absent(staging_name)
+            return
+        # No target: the newest leftover is the best copy there is. Put it under
+        # the real name; any older duplicates are then beside a target and go.
+        stale.sort(key=lambda item: item[1], reverse=True)
+        await self._rename_cloud_file(staging_name, target_name)
+        leftovers = await self._find_file_ids(staging_name)
+        if leftovers:
+            await self._delete_by_ids(leftovers)
             await self._wait_for_target_absent(staging_name)
 
     async def _cloud_copy_matches(self, target_name: str, local_bytes: bytes) -> bool:
