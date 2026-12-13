@@ -29,6 +29,8 @@ import fcntl
 import hashlib
 import os
 import re
+import signal
+import subprocess
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -48,6 +50,9 @@ from playwright.async_api import (
 from playwright.async_api import (
     TimeoutError as PlaywrightTimeoutError,
 )
+
+#: Seconds `ps` may take to list a dead driver's children during a force teardown.
+_PS_TIMEOUT = 5.0
 
 
 class UploadAuthError(Exception):
@@ -95,6 +100,7 @@ class SupernoteUploader:
     CLOUD_API_LOCK_TIMEOUT = 180.0
     #: Max seconds per close/stop await when tearing down a session.
     STOP_TIMEOUT = 15.0
+
     #: Max seconds per launch/restore await when starting a session.
     START_TIMEOUT = 30.0
 
@@ -161,6 +167,41 @@ class SupernoteUploader:
         )
         await self._refresh_csrf_token()
 
+    @staticmethod
+    def _descendant_pids(root_pid: int) -> List[int]:
+        """Every process below ``root_pid``, read from ps, parents before children."""
+        try:
+            listing = subprocess.run(
+                ["ps", "-axo", "pid=,ppid="],
+                capture_output=True,
+                text=True,
+                timeout=_PS_TIMEOUT,
+            ).stdout
+        except Exception:
+            return []  # best-effort: no listing means nothing to kill
+        children: Dict[int, List[int]] = {}
+        for line in listing.splitlines():
+            fields = line.split()
+            if len(fields) != 2 or not (fields[0].isdigit() and fields[1].isdigit()):
+                continue
+            children.setdefault(int(fields[1]), []).append(int(fields[0]))
+        found: List[int] = []
+        pending = [root_pid]
+        while pending:
+            for child in children.get(pending.pop(), []):
+                found.append(child)
+                pending.append(child)
+        return found
+
+    @staticmethod
+    def _kill_pids(pids: List[int]) -> None:
+        """SIGKILL each pid, ignoring ones that are already gone."""
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except OSError:
+                pass
+
     async def _force_close_playwright(self, playwright_handle: Any) -> None:
         """Guarantee the teardown `stop()` could not finish on its own.
 
@@ -175,6 +216,15 @@ class SupernoteUploader:
         main-thread loop that never idles with zero clients. Killing the
         driver puts its pipes at EOF — the pending reads end and the
         connection task can exit — so a restart starts from a clean loop.
+        The driver's children go with it. A SIGKILLed driver never closes the
+        browser it launched: the chromium shell is reparented to launchd and
+        stops belonging to anybody, and on m3 (2026-12-13) 191 of them at
+        ppid=1 pinned the box for days — so many that launch-worker refused
+        every launch, reading the box as full. The descendants are collected
+        while they are still children of this driver, and only then killed
+        with the driver; a session whose stop() finishes never comes here, so
+        no live browser of anyone else's is in reach.
+
         Best-effort by design: every step is guarded, the session is being
         discarded either way.
         """
@@ -189,12 +239,15 @@ class SupernoteUploader:
                 pass  # best-effort: the kill below is the guarantee
         if proc is None:
             return
+        tree = self._descendant_pids(proc.pid) if getattr(proc, "pid", None) else []
         try:
             if proc.returncode is None:
                 proc.kill()
             await asyncio.wait_for(proc.wait(), timeout=self.STOP_TIMEOUT)
         except Exception:
             pass  # already dead, or reaping failed: nothing left to guarantee
+        if tree:
+            self._kill_pids(tree)
 
     async def stop(self) -> None:
         """Persist session and close browser. Safe to call more than once.

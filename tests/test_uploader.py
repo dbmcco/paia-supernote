@@ -3,6 +3,10 @@
 import asyncio
 import hashlib
 import json
+import os
+import signal
+import subprocess
+import sys
 import time
 from contextlib import asynccontextmanager, contextmanager, ExitStack
 from pathlib import Path
@@ -1174,6 +1178,124 @@ class TestStopTeardown:
         handle.stop.assert_awaited_once()
         proc.kill.assert_called_once()
         assert uploader._playwright is None
+
+    @pytest.mark.asyncio
+    async def test_force_path_kills_the_browsers_the_dead_driver_leaves_behind(self):
+        """A killed driver cannot close the browser it launched, and the shell
+        is reparented to launchd and outlives every restart (m3, 2026-12-13:
+        191 such shells at ppid=1 pinned the box). The force path must take the
+        driver's children with it. Real processes: a driver stand-in that
+        spawns one child, the way the Playwright driver spawns chromium."""
+        uploader = SupernoteUploader()
+        driver, browser = _spawn_driver_with_child()
+        try:
+            uploader._playwright = _handle_over(driver)
+            uploader._playwright.stop = AsyncMock(side_effect=RuntimeError("no stop"))
+            with patch.object(SupernoteUploader, "STOP_TIMEOUT", 5.0):
+                await asyncio.wait_for(uploader.stop(), timeout=15)
+            assert _wait_gone(driver.pid), "the driver must be killed"
+            assert _wait_gone(browser), "the browser it launched must go too"
+        finally:
+            _reap_quietly(driver.pid, browser)
+
+    @pytest.mark.asyncio
+    async def test_force_path_leaves_a_process_outside_the_driver_tree_alone(self):
+        """The sweep reaches the driver's own tree and nothing else: a browser
+        with a live parent is somebody's running session."""
+        uploader = SupernoteUploader()
+        driver, browser = _spawn_driver_with_child()
+        bystander = subprocess.Popen(["sleep", "60"])
+        try:
+            uploader._playwright = _handle_over(driver)
+            uploader._playwright.stop = AsyncMock(side_effect=RuntimeError("no stop"))
+            with patch.object(SupernoteUploader, "STOP_TIMEOUT", 5.0):
+                await asyncio.wait_for(uploader.stop(), timeout=15)
+            assert _wait_gone(browser), "the browser must be killed"
+            assert bystander.poll() is None, "a process outside the tree must survive"
+        finally:
+            _reap_quietly(driver.pid, browser, bystander.pid)
+
+    def test_descendant_pids_lists_a_real_tree_parents_first(self):
+        driver, browser = _spawn_driver_with_child()
+        try:
+            kids = SupernoteUploader._descendant_pids(driver.pid)
+            assert browser in kids
+        finally:
+            _reap_quietly(driver.pid, browser)
+
+
+class _AsyncPopen:
+    """A real process with the async shape the force path awaits."""
+
+    def __init__(self, popen: subprocess.Popen) -> None:
+        self._popen = popen
+        self.pid = popen.pid
+        self.returncode = None
+
+    def kill(self) -> None:
+        self._popen.kill()
+
+    async def wait(self) -> int:
+        self.returncode = self._popen.wait(timeout=5)
+        return self.returncode
+
+
+def _spawn_driver_with_child() -> tuple:
+    """A stand-in for the Playwright driver: spawns one child, prints its pid, waits."""
+    driver = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import subprocess, sys\n"
+            "child = subprocess.Popen(['sleep', '60'])\n"
+            "print(child.pid, flush=True)\n"
+            "child.wait()\n",
+        ],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    child_pid = int(driver.stdout.readline().strip())
+    return driver, child_pid
+
+
+def _handle_over(popen: subprocess.Popen) -> Mock:
+    """A playwright handle whose driver process is the real one, no internals."""
+    transport = Mock()
+    transport._proc = _AsyncPopen(popen)
+    connection = Mock()
+    connection._transport = transport
+    impl = Mock()
+    impl._connection = connection
+    handle = Mock()
+    handle._impl_obj = impl
+    handle.stop = AsyncMock(return_value=None)
+    return handle
+
+
+def _reap_quietly(*pids: int) -> None:
+    """SIGKILL whatever of these is still running; gone is fine."""
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+
+
+def _wait_gone(pid: int, seconds: float = 3.0) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return True
+        # a killed but unreaped child still answers kill(0); ask ps for its state
+        state = subprocess.run(
+            ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True
+        ).stdout.strip()
+        if not state or state.startswith("Z"):
+            return True
+        time.sleep(0.05)
+    return False
 
 
 class _FakeResponse:
