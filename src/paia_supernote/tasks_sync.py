@@ -46,6 +46,7 @@ class TasksSync:
     ) -> None:
         self._uploader = uploader
         self._writer = writer
+        self._linear_api_key = linear_api_key or ""
         self._linear = LinearTool(api_key=linear_api_key, team_id=linear_team_id)
         self._linear_team_key = linear_team_key
         self._poll_interval = poll_interval
@@ -57,6 +58,17 @@ class TasksSync:
         self._running = False
 
     def start(self) -> None:
+        if not self._linear_api_key:
+            # A loop that cannot succeed has nothing to retry. The live service ran
+            # without a key for eleven days (269 consecutive not_authorized fetches,
+            # 24 Dec 2026), one warning an hour since the 8 Nov backoff, and
+            # 126,255 every-minute lines before that. Say it once; start nothing.
+            log.warning(
+                "tasks_sync_disabled",
+                reason="no linear_api_key",
+                team_key=self._linear_team_key,
+            )
+            return
         self._running = True
         self._task = asyncio.create_task(self._loop())
         log.info("tasks_sync_started", team_key=self._linear_team_key)
