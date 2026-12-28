@@ -59,6 +59,7 @@ def render_index(*, notebooks: list[dict[str, Any]], snapshot: dict[str, Any]) -
     </main>
   </section>
   {_render_move_dialog(notebook_name, notebooks)}
+  {_render_page_dialog()}
   <script>{_JS}</script>
 </body>
 </html>
@@ -123,8 +124,8 @@ def _render_pages(
             f"/image?scale=0.25&amp;revision={quote(revision)}"
         )
         tiles.append(
-            f"""<article class="page-tile" draggable="true" data-page-id="{escape(str(page_id))}" data-position="{index + 1}" data-starred="{str(starred).lower()}" data-headings="{heading_count}" data-keywords="{keyword_count}" data-links="{link_count}">
-  <div class="page-meta"><button class="drag-handle" type="button" aria-label="Drag page" title="Drag page">::::</button><span class="page-number">Page {page_number}</span>{badges}<button class="move-button" type="button" aria-label="Move page to another note" title="Move page to another note">Move</button></div>
+            f"""<article class="page-tile" draggable="true" data-page-id="{escape(str(page_id))}" data-page-width="{int(page.get('image_width') or 0)}" data-page-height="{int(page.get('image_height') or 0)}" data-position="{index + 1}" data-starred="{str(starred).lower()}" data-headings="{heading_count}" data-keywords="{keyword_count}" data-links="{link_count}">
+  <div class="page-meta"><button class="drag-handle" type="button" aria-label="Drag page" title="Drag page">::::</button><span class="page-number">Page {page_number}</span>{badges}<button class="text-button" type="button" aria-label="Text boxes on this page" title="Text boxes">Text</button><button class="move-button" type="button" aria-label="Move page to another note" title="Move page to another note">Move</button></div>
   <img src="{image_src}" alt="Page {page_number}" loading="lazy" decoding="async">
 </article>"""
         )
@@ -148,6 +149,29 @@ def _render_badges(
     if link_count:
         badges.append("Link")
     return "".join(f'<span class="badge">{badge}</span>' for badge in badges)
+
+
+def _render_page_dialog() -> str:
+    return (
+        '<div class="page-dialog" id="page-dialog" role="dialog" aria-modal="true" '
+        'aria-labelledby="page-dialog-title" hidden>'
+        '<div class="page-panel">'
+        '<div class="page-header">'
+        '<h2 id="page-dialog-title">Page</h2>'
+        '<div class="page-actions">'
+        '<button id="add-text-box" type="button">Add text box</button>'
+        '<button class="page-close" type="button" aria-label="Close page">Close</button>'
+        "</div>"
+        "</div>"
+        '<div class="page-stage">'
+        '<div class="page-canvas" id="page-canvas">'
+        '<img id="page-canvas-image" alt="" draggable="false">'
+        '<div class="textbox-layer" id="textbox-layer"></div>'
+        "</div>"
+        "</div>"
+        "</div>"
+        "</div>"
+    )
 
 
 def _move_targets(current: str, notebooks: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -238,6 +262,22 @@ h2 { font-size: 12px; text-transform: uppercase; color: #69717c; margin-bottom: 
 .heading-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heading-page { color: #69717c; font-size: 12px; white-space: nowrap; }
 .heading-empty { margin: 0; color: #69717c; font-size: 13px; }
+.page-dialog { position: fixed; inset: 0; z-index: 80; background: rgba(31, 41, 51, .55); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.page-dialog[hidden] { display: none; }
+.page-panel { background: #ffffff; border-radius: 10px; box-shadow: 0 12px 40px rgba(15, 23, 42, .28); display: flex; flex-direction: column; max-height: 94vh; max-width: 94vw; overflow: hidden; }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid #d6d9dd; }
+.page-header h2 { margin: 0; font-size: 13px; text-transform: uppercase; color: #69717c; }
+.page-actions { display: flex; align-items: center; gap: 8px; }
+.page-stage { overflow: auto; padding: 16px; background: #e9edf1; }
+.page-canvas { position: relative; margin: 0 auto; width: fit-content; line-height: 0; }
+.page-canvas.placing { cursor: crosshair; }
+.page-canvas img { display: block; width: 100%; height: auto; user-select: none; }
+.textbox-layer { position: absolute; inset: 0; line-height: 1.25; }
+.textbox-wrap { position: absolute; line-height: 1.25; }
+.textbox { min-height: 1.2em; padding: 2px 4px; border-radius: 3px; outline: 1px dashed #9db7cf; outline-offset: 2px; background: rgba(255, 255, 255, .82); color: #111827; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.textbox:focus { outline: 2px solid #2f6feb; background: #ffffff; }
+.textbox-remove { position: absolute; top: -12px; right: -12px; display: none; width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; }
+.textbox-wrap:hover .textbox-remove, .textbox-wrap:focus-within .textbox-remove { display: block; }
 .page-tile.heading-target { animation: heading-target 1.6s ease-out; }
 @keyframes heading-target { 0% { box-shadow: 0 0 0 3px #2f6feb; } 100% { box-shadow: 0 0 0 3px rgba(47, 111, 235, 0); } }
 .notebook { color: #26313d; text-decoration: none; padding: 7px 8px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -674,6 +714,13 @@ grid?.addEventListener('click', async (event) => {
     openMoveDialog(tile);
     return;
   }
+  const textButton = event.target.closest('.text-button');
+  if (textButton) {
+    event.preventDefault();
+    event.stopPropagation();
+    await openPageView(textButton.closest('.page-tile'));
+    return;
+  }
 });
 
 document.addEventListener('click', async (event) => {
@@ -694,6 +741,7 @@ document.querySelector('.move-close')?.addEventListener('click', closeMoveDialog
 document.querySelector('#move-search')?.addEventListener('input', filterMoveTargets);
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
+    closePageView();
     closeMoveDialog();
     closeDrawers();
   }
@@ -745,4 +793,189 @@ document.querySelectorAll('[data-jump-page]').forEach((el) => el.addEventListene
   tile.classList.add('heading-target');
   tile.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }));
+
+const pageDialog = document.querySelector('#page-dialog');
+const pageCanvas = document.querySelector('#page-canvas');
+const pageCanvasImage = document.querySelector('#page-canvas-image');
+const textboxLayer = document.querySelector('#textbox-layer');
+const pageDialogTitle = document.querySelector('#page-dialog-title');
+const addTextBoxButton = document.querySelector('#add-text-box');
+let activePage = null;
+let activeTextBoxes = [];
+let placingTextBox = false;
+const textBoxSaveTimers = new Map();
+
+function pageScale() {
+  if (!pageCanvas || !activePage) return 0.5;
+  return (pageCanvas.clientWidth || 1) / activePage.width;
+}
+
+function scaleTextBoxes() {
+  if (pageCanvas && activePage) pageCanvas.style.setProperty('--page-scale', String(pageScale()));
+}
+
+function positionTextBox(box) {
+  const wrap = textboxLayer?.querySelector('[data-box-id="' + box.id + '"]');
+  if (!wrap || !activePage) return;
+  wrap.style.left = (box.x / activePage.width) * 100 + '%';
+  wrap.style.top = (box.y / activePage.height) * 100 + '%';
+  wrap.style.width = (box.w / activePage.width) * 100 + '%';
+  wrap.style.setProperty('--box-font', String(box.font_size));
+}
+
+function drawTextBox(box) {
+  if (!textboxLayer) return null;
+  const wrap = document.createElement('div');
+  wrap.className = 'textbox-wrap';
+  wrap.dataset.boxId = box.id;
+  const editor = document.createElement('div');
+  editor.className = 'textbox';
+  editor.contentEditable = 'true';
+  editor.spellcheck = false;
+  editor.style.fontSize = 'calc(var(--box-font, 34) * var(--page-scale, 0.5) * 1px)';
+  editor.textContent = box.text || '';
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'textbox-remove';
+  remove.setAttribute('aria-label', 'Delete text box');
+  remove.textContent = 'x';
+  remove.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    deleteTextBox(box);
+  });
+  editor.addEventListener('input', () => {
+    box.text = editor.innerText.trimEnd();
+    scheduleTextBoxSave(box);
+  });
+  editor.addEventListener('blur', () => saveTextBox(box));
+  wrap.append(editor, remove);
+  textboxLayer.appendChild(wrap);
+  positionTextBox(box);
+  return editor;
+}
+
+function scheduleTextBoxSave(box) {
+  if (textBoxSaveTimers.has(box.id)) clearTimeout(textBoxSaveTimers.get(box.id));
+  textBoxSaveTimers.set(box.id, setTimeout(() => saveTextBox(box), 600));
+}
+
+async function saveTextBox(box) {
+  if (!activePage) return;
+  if (textBoxSaveTimers.has(box.id)) {
+    clearTimeout(textBoxSaveTimers.get(box.id));
+    textBoxSaveTimers.delete(box.id);
+  }
+  if (!String(box.text || '').trim()) {
+    if (box.saved) await deleteTextBox(box);
+    return;
+  }
+  const response = await fetch('/api/notebooks/' + encodeURIComponent(activePage.notebook) + '/textboxes', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id: box.id,
+      page_id: box.page_id,
+      x: box.x,
+      y: box.y,
+      w: box.w,
+      h: box.h,
+      text: box.text,
+      font_size: box.font_size,
+    }),
+  }).catch(() => null);
+  if (!response || !response.ok) {
+    setStatus('Could not save the text box', 'error');
+    return;
+  }
+  box.saved = true;
+}
+
+async function deleteTextBox(box) {
+  if (box.saved && activePage) {
+    await fetch('/api/notebooks/' + encodeURIComponent(activePage.notebook) + '/textboxes/' + encodeURIComponent(box.id) + '/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    }).catch(() => null);
+  }
+  activeTextBoxes = activeTextBoxes.filter((item) => item.id !== box.id);
+  const wrap = textboxLayer?.querySelector('[data-box-id="' + box.id + '"]');
+  if (wrap) wrap.remove();
+}
+
+async function openPageView(tile) {
+  if (!pageDialog || !pageCanvas || !pageCanvasImage || !textboxLayer || !grid) return;
+  const notebookName = grid.dataset.notebook || '';
+  const pageId = tile.dataset.pageId || '';
+  const width = Number(tile.dataset.pageWidth) || 1404;
+  const height = Number(tile.dataset.pageHeight) || 1872;
+  activePage = { notebook: notebookName, pageId: pageId, width: width, height: height };
+  activeTextBoxes = [];
+  placingTextBox = false;
+  pageCanvas.classList.remove('placing');
+  textboxLayer.innerHTML = '';
+  if (pageDialogTitle) pageDialogTitle.textContent = tile.querySelector('.page-number')?.textContent || 'Page';
+  const revision = grid.dataset.revision || '';
+  pageCanvasImage.src = '/api/notebooks/' + encodeURIComponent(notebookName) + '/pages/' + encodeURIComponent(pageId) + '/image?scale=0.75&revision=' + encodeURIComponent(revision);
+  const displayWidth = Math.min(Math.round(window.innerWidth * 0.72), Math.round(width * 0.75));
+  pageCanvas.style.width = Math.max(240, displayWidth) + 'px';
+  pageDialog.hidden = false;
+  scaleTextBoxes();
+  try {
+    const response = await fetch('/api/notebooks/' + encodeURIComponent(notebookName) + '/textboxes');
+    if (!response.ok) return;
+    const all = await response.json();
+    activeTextBoxes = all.filter((box) => box.page_id === pageId).map((box) => Object.assign({ saved: true }, box));
+    activeTextBoxes.forEach(drawTextBox);
+  } catch (error) {
+    setStatus('Could not load the text boxes', 'error');
+  }
+}
+
+function closePageView() {
+  if (!pageDialog || pageDialog.hidden) return;
+  activeTextBoxes.forEach((box) => {
+    if (textBoxSaveTimers.has(box.id)) saveTextBox(box);
+  });
+  pageDialog.hidden = true;
+  activePage = null;
+  activeTextBoxes = [];
+  if (textboxLayer) textboxLayer.innerHTML = '';
+}
+
+function startTextBoxPlacement() {
+  if (!activePage || !pageCanvas) return;
+  placingTextBox = true;
+  pageCanvas.classList.add('placing');
+}
+
+pageCanvas?.addEventListener('click', (event) => {
+  if (!placingTextBox || !activePage) return;
+  if (event.target.closest('.textbox-wrap')) return;
+  const rect = pageCanvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const pointX = ((event.clientX - rect.left) / rect.width) * activePage.width;
+  const pointY = ((event.clientY - rect.top) / rect.height) * activePage.height;
+  placingTextBox = false;
+  pageCanvas.classList.remove('placing');
+  const box = {
+    id: Math.random().toString(16).slice(2, 14),
+    page_id: activePage.pageId,
+    x: Math.max(0, Math.round(pointX - 12)),
+    y: Math.max(0, Math.round(pointY - 12)),
+    w: Math.round(activePage.width * 0.45),
+    h: 120,
+    text: '',
+    font_size: 34,
+    saved: false,
+  };
+  activeTextBoxes.push(box);
+  const editor = drawTextBox(box);
+  if (editor) editor.focus();
+});
+
+addTextBoxButton?.addEventListener('click', startTextBoxPlacement);
+document.querySelector('.page-close')?.addEventListener('click', closePageView);
+window.addEventListener('resize', scaleTextBoxes);
 """

@@ -380,3 +380,22 @@ def test_render_index_heading_nav_says_so_when_a_notebook_has_none() -> None:
     right = html.split('id="headers-drawer"')[1].split("</aside>")[0]
     assert "No headings in this notebook." in right
 
+
+
+def test_render_index_gives_each_page_a_text_button_and_a_page_view_dialog() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(
+        notebooks=[{"name": "LFW"}],
+        snapshot=_snapshot_payload(),
+    )
+
+    assert 'class="text-button"' in html
+    assert 'id="page-dialog"' in html
+    assert 'id="add-text-box"' in html
+    assert 'id="textbox-layer"' in html
+    assert 'id="page-canvas-image"' in html
+    assert 'data-page-width="1404"' in html
+    assert "function openPageView" in html
+    assert "function saveTextBox" in html
+    assert "/textboxes" in html

@@ -396,10 +396,11 @@ class TestOrganizerCli:
         server = FakeServer()
         created: dict[str, object] = {}
 
-        def fake_create_api(*, uploader, cache_dir, page_text=None):
+        def fake_create_api(*, uploader, cache_dir, page_text=None, text_boxes=None):
             created["uploader"] = uploader
             created["cache_dir"] = cache_dir
             created["page_text"] = page_text
+            created["text_boxes"] = text_boxes
             return object()
 
         def fake_handler(_api, *, async_runner):

@@ -919,3 +919,38 @@ async def test_get_snapshot_labels_a_heading_with_the_pages_ocr_first_line(tmp_p
     assert headings[0]["rect"] == "455,116,527,46"
     assert result["pages"]["page-b"]["headings"] == []
 
+
+
+@pytest.mark.asyncio
+async def test_text_boxes_save_list_remove_and_land_in_the_snapshot(tmp_path) -> None:
+    organizer_api = _api_module()
+    from paia_supernote.text_boxes import TextBoxStore
+
+    store = TextBoxStore(tmp_path / "state.db")
+    api = organizer_api.OrganizerApi(
+        uploader=_FakeUploader(),
+        snapshot_loader=lambda _name, _bytes: _snapshot(),
+        image_cache=_FakeCache(tmp_path / "page.png"),
+        page_renderer=lambda _snapshot, _page_id: Image.new("RGB", (20, 10), "white"),
+        text_boxes=store,
+    )
+
+    first = await api.get_snapshot("LFW")
+    assert first["pages"]["page-a"]["textboxes"] == []
+    assert first["pages"]["page-a"]["textbox_count"] == 0
+
+    saved = api.save_text_box(
+        "LFW",
+        {"page_id": "page-a", "x": 10, "y": 20, "w": 300, "h": 80, "text": "buy apples"},
+    )
+    assert saved["ok"] is True
+    box_id = saved["box"]["id"]
+    assert [box["id"] for box in api.list_text_boxes("LFW")] == [box_id]
+
+    second = await api.get_snapshot("LFW")
+    assert second["pages"]["page-a"]["textboxes"][0]["text"] == "buy apples"
+    assert second["pages"]["page-a"]["textbox_count"] == 1
+
+    assert api.remove_text_box("LFW", box_id) == {"ok": True, "id": box_id}
+    third = await api.get_snapshot("LFW")
+    assert third["pages"]["page-a"]["textboxes"] == []

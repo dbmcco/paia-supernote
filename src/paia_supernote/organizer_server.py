@@ -90,6 +90,14 @@ def make_organizer_handler(
                 )
                 return
 
+            if (
+                len(parts) == 4
+                and parts[:2] == ["api", "notebooks"]
+                and parts[3] == "textboxes"
+            ):
+                self._send_json(self.organizer_api.list_text_boxes(parts[2]))
+                return
+
             self.send_error(HTTPStatus.NOT_FOUND)
 
         def _route_post(self, path: str, payload: dict[str, Any]) -> None:
@@ -144,6 +152,21 @@ def make_organizer_handler(
                         )
                     )
                 self._send_reorder_result(result)
+                return
+            if (
+                len(parts) == 4
+                and parts[:2] == ["api", "notebooks"]
+                and parts[3] == "textboxes"
+            ):
+                self._send_json(self.organizer_api.save_text_box(parts[2], payload))
+                return
+            if (
+                len(parts) == 6
+                and parts[:2] == ["api", "notebooks"]
+                and parts[3] == "textboxes"
+                and parts[5] == "delete"
+            ):
+                self._send_json(self.organizer_api.remove_text_box(parts[2], parts[4]))
                 return
             self.send_error(HTTPStatus.NOT_FOUND)
 

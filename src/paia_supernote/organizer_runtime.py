@@ -70,6 +70,7 @@ def create_organizer_api(
     uploader: Any,
     cache_dir: Path | str | None = None,
     page_text: Any = None,
+    text_boxes: Any = None,
 ) -> OrganizerApi:
     runtime = OrganizerRuntime()
     return OrganizerApi(
@@ -78,6 +79,7 @@ def create_organizer_api(
         image_cache=PageImageCache(Path(cache_dir) if cache_dir else _default_cache_dir()),
         page_renderer=runtime.page_renderer,
         page_text=page_text,
+        text_boxes=text_boxes,
     )
 
 

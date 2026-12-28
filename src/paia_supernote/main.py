@@ -41,6 +41,7 @@ from .model_config import (
 from .notebook_artifacts import NotebookPageSpec, replace_notebook_pages
 from .notebook_writer import append_page_to_notebook
 from .organizer_runtime import create_organizer_api, page_text_reader
+from .text_boxes import TextBoxStore
 from .organizer_server import make_organizer_handler
 from .quick_filing import notebook_name_to_tag
 from .quick_filing_service import QuickFilingService
@@ -1218,6 +1219,7 @@ async def _run_organizer(
             uploader=uploader,
             cache_dir=cache_dir,
             page_text=page_text_reader(state_db_path) if state_db_path else None,
+            text_boxes=TextBoxStore(state_db_path) if state_db_path else None,
         )
         handler = make_organizer_handler(api, async_runner=run_on_launcher_loop)
         server = server_factory((host, port), handler)

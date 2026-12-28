@@ -12,6 +12,7 @@ from PIL import Image
 
 from paia_supernote import note_page_ops, note_reorder
 from paia_supernote.note_snapshot import NotebookSnapshot, PageRecord
+from paia_supernote.text_boxes import serialize_text_box
 from paia_supernote.uploader import UploadAuthError
 
 
@@ -54,10 +55,12 @@ class OrganizerApi:
         listing_ttl_s: float = LISTING_TTL_S,
         snapshot_max_age_s: float = SNAPSHOT_MAX_AGE_S,
         page_text: Callable[[str], dict[int, str]] | None = None,
+        text_boxes: Any = None,
     ) -> None:
         self.uploader = uploader
         self.snapshot_loader = snapshot_loader
         self.page_text = page_text
+        self.text_boxes = text_boxes
         self.image_cache = image_cache
         self.page_renderer = page_renderer
         self.listing_ttl_s = listing_ttl_s
@@ -144,7 +147,9 @@ class OrganizerApi:
             lambda: self._load_snapshot(notebook_name)
         )
         payload = serialize_snapshot(
-            snapshot, page_texts=self._page_texts(notebook_name)
+            snapshot,
+            page_texts=self._page_texts(notebook_name),
+            text_boxes=self._text_boxes_by_page(notebook_name),
         )
         if fingerprint is not None:
             self._snapshot_payloads[notebook_name] = _SnapshotCacheEntry(
@@ -161,6 +166,37 @@ class OrganizerApi:
             return self.page_text(notebook_name) or {}
         except Exception:
             return {}
+
+    def list_text_boxes(self, notebook_name: str) -> list[dict[str, Any]]:
+        if self.text_boxes is None:
+            return []
+        return [serialize_text_box(box) for box in self.text_boxes.list(notebook_name)]
+
+    def save_text_box(self, notebook_name: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if self.text_boxes is None:
+            raise RuntimeError("text boxes are not configured")
+        box = self.text_boxes.save(notebook_name, payload)
+        self._snapshot_payloads.pop(notebook_name, None)
+        return {"ok": True, "box": serialize_text_box(box)}
+
+    def remove_text_box(self, notebook_name: str, box_id: str) -> dict[str, Any]:
+        if self.text_boxes is None:
+            raise RuntimeError("text boxes are not configured")
+        removed = bool(self.text_boxes.remove(notebook_name, box_id))
+        self._snapshot_payloads.pop(notebook_name, None)
+        return {"ok": removed, "id": box_id}
+
+    def _text_boxes_by_page(self, notebook_name: str) -> dict[str, list[dict[str, Any]]]:
+        if self.text_boxes is None:
+            return {}
+        try:
+            boxes = self.text_boxes.list(notebook_name)
+        except Exception:
+            return {}
+        by_page: dict[str, list[dict[str, Any]]] = {}
+        for box in boxes:
+            by_page.setdefault(box.page_id, []).append(serialize_text_box(box))
+        return by_page
 
     async def _snapshot_fingerprint(self, notebook_name: str) -> tuple[Any, Any] | None:
         """(updateTime, size) for the notebook, or None when it cannot be
@@ -396,23 +432,34 @@ def _write_temp_note(note_bytes: bytes) -> str:
 
 
 def serialize_snapshot(
-    snapshot: NotebookSnapshot, *, page_texts: dict[int, str] | None = None
+    snapshot: NotebookSnapshot,
+    *,
+    page_texts: dict[int, str] | None = None,
+    text_boxes: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     texts = page_texts or {}
+    boxes = text_boxes or {}
     return {
         "notebook_name": snapshot.notebook_name,
         "revision": snapshot.revision,
         "page_order": list(snapshot.page_order),
         "pages": {
             page_id: serialize_page_record(
-                page, page_text=texts.get(page.page_index, "")
+                page,
+                page_text=texts.get(page.page_index, ""),
+                text_boxes=boxes.get(page_id, []),
             )
             for page_id, page in snapshot.pages.items()
         },
     }
 
 
-def serialize_page_record(page: PageRecord, *, page_text: str = "") -> dict[str, Any]:
+def serialize_page_record(
+    page: PageRecord,
+    *,
+    page_text: str = "",
+    text_boxes: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     return {
         "page_id": page.page_id,
         "page_index": page.page_index,
@@ -422,6 +469,8 @@ def serialize_page_record(page: PageRecord, *, page_text: str = "") -> dict[str,
         "image_height": page.image_height,
         "heading_count": len(page.headings),
         "headings": _serialize_headings(page.headings, page_text),
+        "textboxes": list(text_boxes or []),
+        "textbox_count": len(text_boxes or []),
         "keyword_count": len(page.keywords),
         "outgoing_link_count": len(page.outgoing_links),
         "incoming_link_count": len(page.incoming_links),

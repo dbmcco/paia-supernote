@@ -31,6 +31,8 @@ class _FakeOrganizerApi:
         self.preview_requests: list[tuple[str, str, list[str]]] = []
         self.apply_requests: list[tuple[str, str, list[str]]] = []
         self.move_requests: list[tuple[str, str, str, str]] = []
+        self.textbox_saves: list[tuple[str, dict]] = []
+        self.textbox_removals: list[tuple[str, str]] = []
 
     async def list_notebooks(self) -> list[dict]:
         return [
@@ -108,6 +110,17 @@ class _FakeOrganizerApi:
             (source_notebook, page_id, source_revision, target_notebook)
         )
         return self.move_result
+
+    def list_text_boxes(self, notebook_name: str) -> list[dict]:
+        return [{"id": "box-1", "page_id": "page-a", "text": "hello"}]
+
+    def save_text_box(self, notebook_name: str, payload: dict) -> dict:
+        self.textbox_saves.append((notebook_name, payload))
+        return {"ok": True, "box": {"id": payload.get("id") or "box-2"}}
+
+    def remove_text_box(self, notebook_name: str, box_id: str) -> dict:
+        self.textbox_removals.append((notebook_name, box_id))
+        return {"ok": True, "id": box_id}
 
 
 class _RunningServer:
@@ -378,3 +391,24 @@ def test_reorder_post_route_rejects_malformed_json(tmp_path: Path) -> None:
             urlopen(request, timeout=5)
 
     assert exc_info.value.code == 400
+
+
+def test_textboxes_routes_list_save_and_delete(tmp_path: Path) -> None:
+    api = _FakeOrganizerApi(tmp_path / "page.png")
+
+    with _RunningServer(api) as server:
+        listed = json.loads(_get_text(f"{server.base_url}/api/notebooks/LFW/textboxes"))
+        status, saved = _post_json(
+            f"{server.base_url}/api/notebooks/LFW/textboxes",
+            {"id": "box-2", "page_id": "page-a", "text": "note", "x": 1, "y": 2, "w": 3, "h": 4},
+        )
+        delete_status, removed = _post_json(
+            f"{server.base_url}/api/notebooks/LFW/textboxes/box-2/delete", {}
+        )
+
+    assert listed == [{"id": "box-1", "page_id": "page-a", "text": "hello"}]
+    assert status == 200 and saved["ok"] is True
+    assert api.textbox_saves[0][0] == "LFW"
+    assert api.textbox_saves[0][1]["text"] == "note"
+    assert delete_status == 200 and removed == {"ok": True, "id": "box-2"}
+    assert api.textbox_removals == [("LFW", "box-2")]
