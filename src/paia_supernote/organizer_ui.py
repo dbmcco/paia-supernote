@@ -17,27 +17,37 @@ def render_index(*, notebooks: list[dict[str, Any]], snapshot: dict[str, Any]) -
   <style>{_CSS}</style>
 </head>
 <body>
-  <aside class="sidebar">
-    <section>
+  <aside class="drawer drawer-left" id="notebooks-drawer" aria-hidden="true" aria-label="Notebooks">
+    <div class="drawer-head">
       <h2>Notebooks</h2>
-      <nav class="notebook-list">{_render_notebooks(notebooks, notebook_name)}</nav>
-    </section>
-    <section>
-      <h2>Filters</h2>
+      <button class="drawer-close" type="button" data-close-drawer aria-label="Close notebooks">Close</button>
+    </div>
+    <nav class="notebook-list">{_render_notebooks(notebooks, notebook_name)}</nav>
+  </aside>
+  <aside class="drawer drawer-right" id="headers-drawer" aria-hidden="true" aria-label="Headers">
+    <div class="drawer-head">
+      <h2>Headers</h2>
+      <button class="drawer-close" type="button" data-close-drawer aria-label="Close headers">Close</button>
+    </div>
+    <div class="filter-list">
       <label><input type="checkbox" data-filter="starred"> Starred</label>
       <label><input type="checkbox" data-filter="headings"> Headings</label>
       <label><input type="checkbox" data-filter="keywords"> Keywords</label>
       <label><input type="checkbox" data-filter="links"> Links</label>
-    </section>
+    </div>
   </aside>
   <section class="workspace">
     <header class="toolbar">
-      <h1>{escape(notebook_name)}</h1>
+      <div class="toolbar-title">
+        <button id="open-notebooks" class="drawer-toggle" type="button" aria-controls="notebooks-drawer" aria-expanded="false">Notebooks</button>
+        <h1>{escape(notebook_name)}</h1>
+      </div>
       <div class="toolbar-actions">
         <button id="refresh-note" type="button">Refresh</button>
         <button id="undo-order" type="button" disabled>Undo</button>
         <button id="apply-order" type="button" disabled>Apply</button>
         <label class="zoom">Zoom <input type="range" min="160" max="420" value="220"></label>
+        <button id="open-headers" class="drawer-toggle" type="button" aria-controls="headers-drawer" aria-expanded="false">Headers</button>
       </div>
     </header>
     <div id="organizer-status" class="status" role="status" aria-live="polite"></div>
@@ -186,18 +196,26 @@ def _format_update_time(value: float) -> str:
 _CSS = """
 :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: 240px 1fr; color: #1f2933; background: #f6f7f8; }
-.sidebar { border-right: 1px solid #d6d9dd; background: #ffffff; padding: 16px; display: flex; flex-direction: column; gap: 22px; }
+body { margin: 0; min-height: 100vh; color: #1f2933; background: #f6f7f8; }
+.drawer { position: fixed; top: 0; bottom: 0; z-index: 70; width: min(300px, 86vw); background: #ffffff; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow: auto; transition: transform .18s ease, visibility .18s; }
+.drawer-left { left: 0; border-right: 1px solid #d6d9dd; box-shadow: 6px 0 18px rgba(31, 41, 51, .12); transform: translateX(-105%); visibility: hidden; }
+.drawer-right { right: 0; border-left: 1px solid #d6d9dd; box-shadow: -6px 0 18px rgba(31, 41, 51, .12); transform: translateX(105%); visibility: hidden; }
+.drawer.open { transform: translateX(0); visibility: visible; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.drawer-head h2 { margin-bottom: 0; }
+.drawer-close { min-height: 30px; padding: 0 9px; font-size: 12px; }
+.drawer-toggle { white-space: nowrap; }
 h1, h2 { margin: 0; font-weight: 650; letter-spacing: 0; }
-h1 { font-size: 20px; }
+h1 { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 h2 { font-size: 12px; text-transform: uppercase; color: #69717c; margin-bottom: 10px; }
-.notebook-list, .sidebar section { display: flex; flex-direction: column; gap: 8px; }
-.notebook { color: #26313d; text-decoration: none; padding: 7px 8px; border-radius: 6px; }
+.notebook-list, .filter-list { display: flex; flex-direction: column; gap: 8px; }
+.notebook { color: #26313d; text-decoration: none; padding: 7px 8px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notebook.active { background: #e8edf2; }
 .notebook.drop-hover { outline: 2px solid #6b8fab; outline-offset: 2px; background: #eef5f8; }
 label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .workspace { min-width: 0; display: flex; flex-direction: column; }
 .toolbar { height: 64px; border-bottom: 1px solid #d6d9dd; background: #ffffff; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 18px; }
+.toolbar-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .toolbar-actions { display: flex; align-items: center; gap: 10px; }
 button { border: 1px solid #b8c0c9; background: #ffffff; color: #1f2933; min-height: 34px; padding: 0 11px; border-radius: 6px; font: inherit; }
 button:disabled { color: #8b949e; background: #f0f2f4; }
@@ -230,8 +248,6 @@ button:disabled { color: #8b949e; background: #f0f2f4; }
 .move-empty { padding: 12px 8px; color: #69717c; font-size: 13px; }
 .page-tile img { display: block; width: 100%; aspect-ratio: 1404 / 1872; object-fit: contain; background: #f9fafb; border-radius: 0 0 8px 8px; }
 @media (max-width: 760px) {
-  body { grid-template-columns: 1fr; }
-  .sidebar { border-right: 0; border-bottom: 1px solid #d6d9dd; }
   .toolbar { height: auto; min-height: 64px; align-items: flex-start; flex-direction: column; padding: 12px; }
   .toolbar-actions { flex-wrap: wrap; }
 }
@@ -253,6 +269,32 @@ let dragStartedDirty = false;
 let dragSlots = [];
 let pointerDropTarget = null;
 let activeMoveTile = null;
+const notebooksDrawer = document.querySelector('#notebooks-drawer');
+const headersDrawer = document.querySelector('#headers-drawer');
+
+function setDrawer(drawer, open) {
+  if (!drawer) return;
+  drawer.classList.toggle('open', open);
+  drawer.setAttribute('aria-hidden', String(!open));
+  const toggle = document.querySelector('[aria-controls="' + drawer.id + '"]');
+  if (toggle) toggle.setAttribute('aria-expanded', String(open));
+}
+
+function toggleDrawer(drawer) {
+  if (!drawer) return;
+  setDrawer(drawer, !drawer.classList.contains('open'));
+}
+
+function closeDrawers() {
+  setDrawer(notebooksDrawer, false);
+  setDrawer(headersDrawer, false);
+}
+
+function maybeOpenNotebooksDrawer(clientX) {
+  if (clientX <= 72 && notebooksDrawer && !notebooksDrawer.classList.contains('open')) {
+    setDrawer(notebooksDrawer, true);
+  }
+}
 
 zoom?.addEventListener('input', () => {
   grid?.style.setProperty('--tile-width', `${zoom.value}px`);
@@ -354,6 +396,7 @@ function clearDrag() {
   dragStartedDirty = false;
   dragSlots = [];
   updatePointerDropTarget(null);
+  setDrawer(notebooksDrawer, false);
 }
 
 function restoreOriginalOrder() {
@@ -526,6 +569,7 @@ grid?.addEventListener('dragstart', (event) => {
 
 grid?.addEventListener('dragover', (event) => {
   event.preventDefault();
+  maybeOpenNotebooksDrawer(event.clientX);
   moveDraggedTile(event.clientX, event.clientY);
 });
 
@@ -553,6 +597,7 @@ grid?.addEventListener('pointerdown', (event) => {
 grid?.addEventListener('pointermove', (event) => {
   if (!pointerDragging) return;
   event.preventDefault();
+  maybeOpenNotebooksDrawer(event.clientX);
   const target = notebookDropTargetFromPointer(event.clientX, event.clientY);
   updatePointerDropTarget(target);
   if (target) return;
@@ -579,6 +624,14 @@ grid?.addEventListener('pointercancel', endPointerDrag);
 undoOrder?.addEventListener('click', restoreOriginalOrder);
 applyOrder?.addEventListener('click', applyReorder);
 refreshNote?.addEventListener('click', refreshNotebook);
+
+document.querySelector('#open-notebooks')?.addEventListener('click', () => toggleDrawer(notebooksDrawer));
+document.querySelector('#open-headers')?.addEventListener('click', () => toggleDrawer(headersDrawer));
+document.querySelectorAll('[data-close-drawer]').forEach((button) => button.addEventListener('click', closeDrawers));
+document.addEventListener('click', (event) => {
+  if (event.target.closest('.drawer') || event.target.closest('.drawer-toggle')) return;
+  closeDrawers();
+});
 
 grid?.addEventListener('click', async (event) => {
   const moveButton = event.target.closest('.move-button');
@@ -609,7 +662,10 @@ document.addEventListener('click', (event) => {
 document.querySelector('.move-close')?.addEventListener('click', closeMoveDialog);
 document.querySelector('#move-search')?.addEventListener('input', filterMoveTargets);
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeMoveDialog();
+  if (event.key === 'Escape') {
+    closeMoveDialog();
+    closeDrawers();
+  }
 });
 
 document.querySelectorAll('[data-drop-target="notebook"]').forEach((target) => {

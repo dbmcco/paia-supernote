@@ -276,3 +276,56 @@ def test_render_index_escapes_notebook_and_page_values() -> None:
 
     assert 'LFW"><script>' not in html
     assert "LFW&quot;&gt;&lt;script&gt;" in html
+
+
+def test_render_index_puts_the_notebook_select_in_a_left_drawer() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(
+        notebooks=[{"name": "LFW"}, {"name": "Quick Note"}],
+        snapshot=_snapshot_payload(),
+    )
+
+    assert 'id="notebooks-drawer"' in html
+    assert 'class="drawer drawer-left"' in html
+    assert 'id="open-notebooks"' in html
+    assert 'aria-controls="notebooks-drawer"' in html
+    left = html.split('id="notebooks-drawer"')[1].split("</aside>")[0]
+    assert 'data-notebook-name="LFW"' in left
+    assert 'data-notebook-name="Quick Note"' in left
+    assert 'data-filter="headings"' not in left
+
+
+def test_render_index_puts_the_headers_selection_in_a_right_drawer() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(
+        notebooks=[{"name": "LFW"}],
+        snapshot=_snapshot_payload(),
+    )
+
+    assert 'id="headers-drawer"' in html
+    assert 'class="drawer drawer-right"' in html
+    assert 'id="open-headers"' in html
+    assert 'aria-controls="headers-drawer"' in html
+    right = html.split('id="headers-drawer"')[1].split("</aside>")[0]
+    for key in ("starred", "headings", "keywords", "links"):
+        assert f'data-filter="{key}"' in right
+    assert 'class="notebook-list"' not in right
+
+
+def test_render_index_drawers_open_and_close_from_the_toolbar() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(
+        notebooks=[{"name": "LFW"}],
+        snapshot=_snapshot_payload(),
+    )
+
+    assert "function setDrawer" in html
+    assert "function toggleDrawer" in html
+    assert "notebooksDrawer" in html
+    assert "headersDrawer" in html
+    assert "classList.toggle('open'" in html
+    assert "aria-expanded" in html
+    assert "Escape" in html
