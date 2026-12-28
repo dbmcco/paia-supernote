@@ -15,6 +15,7 @@ from paia_supernote.note_snapshot import (
 )
 from paia_supernote.organizer_api import OrganizerApi
 from paia_supernote.organizer_images import PageImageCache
+from paia_supernote.page_state import PageStateStore
 
 
 class OrganizerRuntime:
@@ -47,10 +48,28 @@ class OrganizerRuntime:
         return self._notebooks.get((notebook_name, revision))
 
 
+def page_text_reader(state_db_path: Path | str) -> Any:
+    """Per-page OCR text from the state database, by notebook name.
+
+    Read-only lookup the organizer uses to label headings; an absent or
+    unreadable database is an empty map, never an error on the page.
+    """
+    store = PageStateStore(Path(state_db_path))
+
+    def read(notebook_name: str) -> dict[int, str]:
+        try:
+            return {state.page: state.raw_text for state in store.list_pages(notebook_name)}
+        except Exception:
+            return {}
+
+    return read
+
+
 def create_organizer_api(
     *,
     uploader: Any,
     cache_dir: Path | str | None = None,
+    page_text: Any = None,
 ) -> OrganizerApi:
     runtime = OrganizerRuntime()
     return OrganizerApi(
@@ -58,6 +77,7 @@ def create_organizer_api(
         snapshot_loader=runtime.snapshot_loader,
         image_cache=PageImageCache(Path(cache_dir) if cache_dir else _default_cache_dir()),
         page_renderer=runtime.page_renderer,
+        page_text=page_text,
     )
 
 

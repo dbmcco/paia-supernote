@@ -24,6 +24,14 @@ def _snapshot_payload() -> dict:
                 "image_width": 1404,
                 "image_height": 1872,
                 "heading_count": 1,
+                "headings": [
+                    {
+                        "label": "THE WORK VS TOOLS FOR WORK",
+                        "page_index": 0,
+                        "level": "1",
+                        "rect": "455,116,527,46",
+                    }
+                ],
                 "keyword_count": 0,
                 "outgoing_link_count": 0,
                 "incoming_link_count": 1,
@@ -35,6 +43,7 @@ def _snapshot_payload() -> dict:
                 "image_width": 1404,
                 "image_height": 1872,
                 "heading_count": 0,
+                "headings": [],
                 "keyword_count": 2,
                 "outgoing_link_count": 1,
                 "incoming_link_count": 0,
@@ -329,3 +338,45 @@ def test_render_index_drawers_open_and_close_from_the_toolbar() -> None:
     assert "classList.toggle('open'" in html
     assert "aria-expanded" in html
     assert "Escape" in html
+
+
+def test_render_index_lists_headings_in_the_headers_drawer_to_navigate_by() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(
+        notebooks=[{"name": "LFW"}],
+        snapshot=_snapshot_payload(),
+    )
+
+    right = html.split('id="headers-drawer"')[1].split("</aside>")[0]
+    assert 'class="heading-nav"' in right
+    assert 'data-jump-page="page-a"' in right
+    assert "THE WORK VS TOOLS FOR WORK" in right
+    assert "Page 1" in right
+    assert 'data-jump-page="page-b"' not in right
+
+
+def test_render_index_heading_link_scrolls_to_its_page_tile() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(
+        notebooks=[{"name": "LFW"}],
+        snapshot=_snapshot_payload(),
+    )
+
+    assert "[data-jump-page]" in html
+    assert "scrollIntoView" in html
+    assert "heading-target" in html
+
+
+def test_render_index_heading_nav_says_so_when_a_notebook_has_none() -> None:
+    organizer_ui = _ui_module()
+    snapshot = _snapshot_payload()
+    snapshot["pages"]["page-a"]["headings"] = []
+    snapshot["pages"]["page-a"]["heading_count"] = 0
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=snapshot)
+
+    right = html.split('id="headers-drawer"')[1].split("</aside>")[0]
+    assert "No headings in this notebook." in right
+

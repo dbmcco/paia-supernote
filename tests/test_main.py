@@ -354,6 +354,7 @@ class TestOrganizerCli:
             host="127.0.0.1",
             port=8123,
             cache_dir=tmp_path / "cache",
+            state_db_path=Path(load_config()["state_db_path"]),
         )
 
     @pytest.mark.asyncio
@@ -395,9 +396,10 @@ class TestOrganizerCli:
         server = FakeServer()
         created: dict[str, object] = {}
 
-        def fake_create_api(*, uploader, cache_dir):
+        def fake_create_api(*, uploader, cache_dir, page_text=None):
             created["uploader"] = uploader
             created["cache_dir"] = cache_dir
+            created["page_text"] = page_text
             return object()
 
         def fake_handler(_api, *, async_runner):

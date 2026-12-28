@@ -887,3 +887,35 @@ async def test_partial_move_failure_invalidates_uploaded_target_cache(
         "Quick.note",
     ]
     assert after["revision"] == "rev-2"
+
+
+@pytest.mark.asyncio
+async def test_get_snapshot_labels_a_heading_with_the_pages_ocr_first_line(tmp_path) -> None:
+    organizer_api = _api_module()
+    from paia_supernote.note_snapshot import MetadataRecord
+
+    snapshot = _snapshot()
+    snapshot.pages["page-a"].headings.append(
+        MetadataRecord(
+            kind="heading",
+            page_id="page-a",
+            page_index=0,
+            metadata={"TITLERECT": "455,116,527,46", "TITLELEVEL": "1"},
+        )
+    )
+    api = organizer_api.OrganizerApi(
+        uploader=_FakeUploader(),
+        snapshot_loader=lambda _name, _bytes: snapshot,
+        image_cache=_FakeCache(tmp_path / "page.png"),
+        page_renderer=lambda _snapshot, _page_id: Image.new("RGB", (20, 10), "white"),
+        page_text=lambda _name: {0: "**THE WORK VS TOOLS**\n\nbody line"},
+    )
+
+    result = await api.get_snapshot("LFW")
+
+    headings = result["pages"]["page-a"]["headings"]
+    assert len(headings) == 1
+    assert headings[0]["label"] == "THE WORK VS TOOLS"
+    assert headings[0]["rect"] == "455,116,527,46"
+    assert result["pages"]["page-b"]["headings"] == []
+

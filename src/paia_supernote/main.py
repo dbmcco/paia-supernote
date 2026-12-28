@@ -40,7 +40,7 @@ from .model_config import (
 )
 from .notebook_artifacts import NotebookPageSpec, replace_notebook_pages
 from .notebook_writer import append_page_to_notebook
-from .organizer_runtime import create_organizer_api
+from .organizer_runtime import create_organizer_api, page_text_reader
 from .organizer_server import make_organizer_handler
 from .quick_filing import notebook_name_to_tag
 from .quick_filing_service import QuickFilingService
@@ -1202,6 +1202,7 @@ async def _run_organizer(
     host: str,
     port: int,
     cache_dir: Path | None,
+    state_db_path: Path | None = None,
     uploader_factory: Callable[[], Any] = SupernoteUploader,
     server_factory: Callable[..., Any] = QuietThreadingHTTPServer,
 ) -> None:
@@ -1213,7 +1214,11 @@ async def _run_organizer(
 
     server = None
     try:
-        api = create_organizer_api(uploader=uploader, cache_dir=cache_dir)
+        api = create_organizer_api(
+            uploader=uploader,
+            cache_dir=cache_dir,
+            page_text=page_text_reader(state_db_path) if state_db_path else None,
+        )
         handler = make_organizer_handler(api, async_runner=run_on_launcher_loop)
         server = server_factory((host, port), handler)
         actual_host, actual_port = server.server_address
@@ -1250,6 +1255,7 @@ def main(argv: list[str] | None = None) -> None:
                 host=args.host,
                 port=args.port,
                 cache_dir=args.cache_dir,
+                state_db_path=Path(config["state_db_path"]),
             )
         )
         return

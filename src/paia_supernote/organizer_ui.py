@@ -29,6 +29,9 @@ def render_index(*, notebooks: list[dict[str, Any]], snapshot: dict[str, Any]) -
       <h2>Headers</h2>
       <button class="drawer-close" type="button" data-close-drawer aria-label="Close headers">Close</button>
     </div>
+    <nav class="heading-nav" aria-label="Headings">
+      {_render_heading_nav(snapshot)}
+    </nav>
     <div class="filter-list">
       <label><input type="checkbox" data-filter="starred"> Starred</label>
       <label><input type="checkbox" data-filter="headings"> Headings</label>
@@ -71,6 +74,26 @@ def _render_notebooks(notebooks: list[dict[str, Any]], current: str) -> str:
             f'<a class="notebook{active}" href="/organizer?notebook={quote(name)}" data-drop-target="notebook" data-notebook-name="{escape(name)}">{escape(name)}</a>'
         )
     return "\n".join(items)
+
+
+def _render_heading_nav(snapshot: dict[str, Any]) -> str:
+    """One link per heading in the notebook, to jump to the page it heads."""
+    pages = snapshot.get("pages") or {}
+    links = []
+    for index, page_id in enumerate(snapshot.get("page_order") or []):
+        page = pages.get(page_id) or {}
+        page_number = int(page.get("page_index", index)) + 1
+        for heading in page.get("headings") or []:
+            label = str(heading.get("label") or "").strip()
+            label = label or f"Heading on page {page_number}"
+            links.append(
+                f'<button class="heading-link" type="button" data-jump-page="{escape(str(page_id))}">'
+                f'<span class="heading-label">{escape(label)}</span>'
+                f'<span class="heading-page">Page {page_number}</span></button>'
+            )
+    if not links:
+        return '<p class="heading-empty">No headings in this notebook.</p>'
+    return "\n      ".join(links)
 
 
 def _render_pages(
@@ -209,6 +232,14 @@ h1, h2 { margin: 0; font-weight: 650; letter-spacing: 0; }
 h1 { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 h2 { font-size: 12px; text-transform: uppercase; color: #69717c; margin-bottom: 10px; }
 .notebook-list, .filter-list { display: flex; flex-direction: column; gap: 8px; }
+.heading-nav { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 14px; padding-bottom: 10px; border-bottom: 1px solid #e3e6ea; }
+.heading-link { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 30px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; }
+.heading-link:hover, .heading-link:focus-visible { background: #eef1f4; }
+.heading-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heading-page { color: #69717c; font-size: 12px; white-space: nowrap; }
+.heading-empty { margin: 0; color: #69717c; font-size: 13px; }
+.page-tile.heading-target { animation: heading-target 1.6s ease-out; }
+@keyframes heading-target { 0% { box-shadow: 0 0 0 3px #2f6feb; } 100% { box-shadow: 0 0 0 3px rgba(47, 111, 235, 0); } }
 .notebook { color: #26313d; text-decoration: none; padding: 7px 8px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .notebook.active { background: #e8edf2; }
 .notebook.drop-hover { outline: 2px solid #6b8fab; outline-offset: 2px; background: #eef5f8; }
@@ -705,4 +736,13 @@ function applyFilters() {
 }
 
 document.querySelectorAll('[data-filter]').forEach((el) => el.addEventListener('change', applyFilters));
+
+document.querySelectorAll('[data-jump-page]').forEach((el) => el.addEventListener('click', () => {
+  const tile = document.querySelector('.page-tile[data-page-id="' + el.dataset.jumpPage + '"]');
+  if (!tile) return;
+  tile.classList.remove('heading-target');
+  void tile.offsetWidth;
+  tile.classList.add('heading-target');
+  tile.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}));
 """

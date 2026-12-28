@@ -53,9 +53,11 @@ class OrganizerApi:
         page_renderer: PageRenderer,
         listing_ttl_s: float = LISTING_TTL_S,
         snapshot_max_age_s: float = SNAPSHOT_MAX_AGE_S,
+        page_text: Callable[[str], dict[int, str]] | None = None,
     ) -> None:
         self.uploader = uploader
         self.snapshot_loader = snapshot_loader
+        self.page_text = page_text
         self.image_cache = image_cache
         self.page_renderer = page_renderer
         self.listing_ttl_s = listing_ttl_s
@@ -141,7 +143,9 @@ class OrganizerApi:
         snapshot = await self._call_with_reauth(
             lambda: self._load_snapshot(notebook_name)
         )
-        payload = serialize_snapshot(snapshot)
+        payload = serialize_snapshot(
+            snapshot, page_texts=self._page_texts(notebook_name)
+        )
         if fingerprint is not None:
             self._snapshot_payloads[notebook_name] = _SnapshotCacheEntry(
                 fingerprint=fingerprint,
@@ -149,6 +153,14 @@ class OrganizerApi:
                 created_at=time.monotonic(),
             )
         return payload
+
+    def _page_texts(self, notebook_name: str) -> dict[int, str]:
+        if self.page_text is None:
+            return {}
+        try:
+            return self.page_text(notebook_name) or {}
+        except Exception:
+            return {}
 
     async def _snapshot_fingerprint(self, notebook_name: str) -> tuple[Any, Any] | None:
         """(updateTime, size) for the notebook, or None when it cannot be
@@ -383,19 +395,24 @@ def _write_temp_note(note_bytes: bytes) -> str:
     return path
 
 
-def serialize_snapshot(snapshot: NotebookSnapshot) -> dict[str, Any]:
+def serialize_snapshot(
+    snapshot: NotebookSnapshot, *, page_texts: dict[int, str] | None = None
+) -> dict[str, Any]:
+    texts = page_texts or {}
     return {
         "notebook_name": snapshot.notebook_name,
         "revision": snapshot.revision,
         "page_order": list(snapshot.page_order),
         "pages": {
-            page_id: serialize_page_record(page)
+            page_id: serialize_page_record(
+                page, page_text=texts.get(page.page_index, "")
+            )
             for page_id, page in snapshot.pages.items()
         },
     }
 
 
-def serialize_page_record(page: PageRecord) -> dict[str, Any]:
+def serialize_page_record(page: PageRecord, *, page_text: str = "") -> dict[str, Any]:
     return {
         "page_id": page.page_id,
         "page_index": page.page_index,
@@ -404,10 +421,38 @@ def serialize_page_record(page: PageRecord) -> dict[str, Any]:
         "image_width": page.image_width,
         "image_height": page.image_height,
         "heading_count": len(page.headings),
+        "headings": _serialize_headings(page.headings, page_text),
         "keyword_count": len(page.keywords),
         "outgoing_link_count": len(page.outgoing_links),
         "incoming_link_count": len(page.incoming_links),
     }
+
+
+def _serialize_headings(headings: list[Any], page_text: str) -> list[dict[str, Any]]:
+    """The page's headings with a label to navigate by.
+
+    A heading on the device is a bitmap - the notebook stores no text for it -
+    so the label is the first line of the page's own OCR text, used only when
+    the page has a single heading to attribute it to.
+    """
+    label = first_text_line(page_text) if len(headings) == 1 else None
+    return [
+        {
+            "label": label,
+            "page_index": heading.page_index,
+            "level": str(heading.metadata.get("TITLELEVEL") or ""),
+            "rect": str(heading.metadata.get("TITLERECT") or ""),
+        }
+        for heading in headings
+    ]
+
+
+def first_text_line(page_text: str) -> str | None:
+    for line in (page_text or "").splitlines():
+        cleaned = line.strip().strip("*#_ ").strip()
+        if cleaned:
+            return cleaned[:80]
+    return None
 
 
 async def _list_note_entries(uploader: Any) -> list[dict[str, Any]]:
