@@ -1191,6 +1191,11 @@ class QuietThreadingHTTPServer(ThreadingHTTPServer):
     disconnects are routine, not errors; everything else still tracebacks.
     """
 
+    # A browser opening a notebook's page grid asks for every thumbnail at
+    # once; the socketserver default backlog of 5 drops the rest, and the
+    # tailscale proxy in front turns a dropped connection into a 502.
+    request_queue_size = 128
+
     def handle_error(self, request: Any, client_address: Any) -> None:
         exc = sys.exc_info()[1]
         if isinstance(exc, (BrokenPipeError, ConnectionResetError)):

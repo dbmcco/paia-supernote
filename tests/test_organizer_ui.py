@@ -399,3 +399,17 @@ def test_render_index_gives_each_page_a_text_button_and_a_page_view_dialog() -> 
     assert "function openPageView" in html
     assert "function saveTextBox" in html
     assert "/textboxes" in html
+
+
+def test_render_index_text_boxes_have_a_drag_grip_to_move_them() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(
+        notebooks=[{"name": "LFW"}],
+        snapshot=_snapshot_payload(),
+    )
+
+    assert "textbox-grip" in html
+    assert "startTextBoxDrag" in html
+    assert "pointerdown" in html
+    assert "Move text box" in html

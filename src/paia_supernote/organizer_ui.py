@@ -277,7 +277,10 @@ h2 { font-size: 12px; text-transform: uppercase; color: #69717c; margin-bottom: 
 .textbox { min-height: 1.2em; padding: 2px 4px; border-radius: 3px; outline: 1px dashed #9db7cf; outline-offset: 2px; background: rgba(255, 255, 255, .82); color: #111827; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 .textbox:focus { outline: 2px solid #2f6feb; background: #ffffff; }
 .textbox-remove { position: absolute; top: -12px; right: -12px; display: none; width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; }
+.textbox-grip { position: absolute; top: -12px; left: -14px; display: none; width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%; font-size: 9px; line-height: 1; cursor: grab; }
+.textbox-grip:active { cursor: grabbing; }
 .textbox-wrap:hover .textbox-remove, .textbox-wrap:focus-within .textbox-remove { display: block; }
+.textbox-wrap:hover .textbox-grip, .textbox-wrap:focus-within .textbox-grip { display: block; }
 .page-tile.heading-target { animation: heading-target 1.6s ease-out; }
 @keyframes heading-target { 0% { box-shadow: 0 0 0 3px #2f6feb; } 100% { box-shadow: 0 0 0 3px rgba(47, 111, 235, 0); } }
 .notebook { color: #26313d; text-decoration: none; padding: 7px 8px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -834,6 +837,13 @@ function drawTextBox(box) {
   editor.spellcheck = false;
   editor.style.fontSize = 'calc(var(--box-font, 34) * var(--page-scale, 0.5) * 1px)';
   editor.textContent = box.text || '';
+  const grip = document.createElement('button');
+  grip.type = 'button';
+  grip.className = 'textbox-grip';
+  grip.setAttribute('aria-label', 'Move text box');
+  grip.title = 'Move text box';
+  grip.textContent = '::::';
+  grip.addEventListener('pointerdown', (event) => startTextBoxDrag(event, box));
   const remove = document.createElement('button');
   remove.type = 'button';
   remove.className = 'textbox-remove';
@@ -849,10 +859,42 @@ function drawTextBox(box) {
     scheduleTextBoxSave(box);
   });
   editor.addEventListener('blur', () => saveTextBox(box));
-  wrap.append(editor, remove);
+  wrap.append(grip, editor, remove);
   textboxLayer.appendChild(wrap);
   positionTextBox(box);
   return editor;
+}
+
+function startTextBoxDrag(event, box) {
+  if (!pageCanvas || !activePage) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const rect = pageCanvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const startX = event.clientX;
+  const startY = event.clientY;
+  const originX = box.x;
+  const originY = box.y;
+  const scaleX = activePage.width / rect.width;
+  const scaleY = activePage.height / rect.height;
+  let moved = false;
+  function onMove(moveEvent) {
+    const dx = (moveEvent.clientX - startX) * scaleX;
+    const dy = (moveEvent.clientY - startY) * scaleY;
+    if (Math.abs(dx) + Math.abs(dy) > 2) moved = true;
+    box.x = Math.max(0, Math.min(activePage.width - 40, Math.round(originX + dx)));
+    box.y = Math.max(0, Math.min(activePage.height - 20, Math.round(originY + dy)));
+    positionTextBox(box);
+  }
+  function onUp() {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    if (moved) saveTextBox(box);
+  }
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
 }
 
 function scheduleTextBoxSave(box) {
