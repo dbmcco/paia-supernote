@@ -24,20 +24,14 @@ def render_index(*, notebooks: list[dict[str, Any]], snapshot: dict[str, Any]) -
     </div>
     <nav class="notebook-list">{_render_notebooks(notebooks, notebook_name)}</nav>
   </aside>
-  <aside class="drawer drawer-right" id="headers-drawer" aria-hidden="true" aria-label="Headers">
+  <aside class="drawer drawer-right" id="headings-drawer" aria-hidden="true" aria-label="Headings">
     <div class="drawer-head">
-      <h2>Headers</h2>
-      <button class="drawer-close" type="button" data-close-drawer aria-label="Close headers">Close</button>
+      <h2>Headings</h2>
+      <button class="drawer-close" type="button" data-close-drawer aria-label="Close headings">Close</button>
     </div>
     <nav class="heading-nav" aria-label="Headings">
       {_render_heading_nav(snapshot)}
     </nav>
-    <div class="filter-list">
-      <label><input type="checkbox" data-filter="starred"> Starred</label>
-      <label><input type="checkbox" data-filter="headings"> Headings</label>
-      <label><input type="checkbox" data-filter="keywords"> Keywords</label>
-      <label><input type="checkbox" data-filter="links"> Links</label>
-    </div>
   </aside>
   <section class="workspace">
     <header class="toolbar">
@@ -50,7 +44,7 @@ def render_index(*, notebooks: list[dict[str, Any]], snapshot: dict[str, Any]) -
         <button id="undo-order" type="button" disabled>Undo</button>
         <button id="apply-order" type="button" disabled>Apply</button>
         <label class="zoom">Zoom <input type="range" min="160" max="420" value="220"></label>
-        <button id="open-headers" class="drawer-toggle" type="button" aria-controls="headers-drawer" aria-expanded="false">Headers</button>
+        <button id="open-headings" class="drawer-toggle" type="button" aria-controls="headings-drawer" aria-expanded="false">Headings</button>
       </div>
     </header>
     <div id="organizer-status" class="status" role="status" aria-live="polite"></div>
@@ -113,11 +107,13 @@ def _render_pages(
         link_count = int(page.get("outgoing_link_count") or 0) + int(
             page.get("incoming_link_count") or 0
         )
+        textbox_count = int(page.get("textbox_count") or 0)
         badges = _render_badges(
             starred=starred,
             heading_count=heading_count,
             keyword_count=keyword_count,
             link_count=link_count,
+            textbox_count=textbox_count,
         )
         image_src = (
             f"/api/notebooks/{quote(notebook_name)}/pages/{quote(str(page_id))}"
@@ -125,7 +121,7 @@ def _render_pages(
         )
         tiles.append(
             f"""<article class="page-tile" draggable="true" data-page-id="{escape(str(page_id))}" data-page-width="{int(page.get('image_width') or 0)}" data-page-height="{int(page.get('image_height') or 0)}" data-position="{index + 1}" data-starred="{str(starred).lower()}" data-headings="{heading_count}" data-keywords="{keyword_count}" data-links="{link_count}">
-  <div class="page-meta"><button class="drag-handle" type="button" aria-label="Drag page" title="Drag page">::::</button><span class="page-number">Page {page_number}</span>{badges}<button class="text-button" type="button" aria-label="Text boxes on this page" title="Text boxes">Text</button><button class="move-button" type="button" aria-label="Move page to another note" title="Move page to another note">Move</button></div>
+  <div class="page-meta"><span class="page-number">Page {page_number}</span>{badges}<button class="page-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Page {page_number} actions" title="Page actions">&#8943;</button><div class="page-menu" role="menu" hidden><button class="open-page" type="button" role="menuitem">Open page</button><button class="move-page" type="button" role="menuitem">Move to another note</button></div></div>
   <img src="{image_src}" alt="Page {page_number}" loading="lazy" decoding="async">
 </article>"""
         )
@@ -138,17 +134,20 @@ def _render_badges(
     heading_count: int,
     keyword_count: int,
     link_count: int,
+    textbox_count: int = 0,
 ) -> str:
     badges = []
     if starred:
-        badges.append("Star")
+        badges.append('<span class="badge">Star</span>')
     if heading_count:
-        badges.append("Heading")
+        badges.append('<span class="badge">Heading</span>')
+    if textbox_count:
+        badges.append('<span class="badge" data-badge="text">Text</span>')
     if keyword_count:
-        badges.append("Keyword")
+        badges.append('<span class="badge">Keyword</span>')
     if link_count:
-        badges.append("Link")
-    return "".join(f'<span class="badge">{badge}</span>' for badge in badges)
+        badges.append('<span class="badge">Link</span>')
+    return "".join(badges)
 
 
 def _render_page_dialog() -> str:
@@ -159,7 +158,7 @@ def _render_page_dialog() -> str:
         '<div class="page-header">'
         '<h2 id="page-dialog-title">Page</h2>'
         '<div class="page-actions">'
-        '<button id="add-text-box" type="button">Add text box</button>'
+        '<button id="add-text-box" type="button" aria-pressed="false">Add text box</button>'
         '<button class="page-close" type="button" aria-label="Close page">Close</button>'
         "</div>"
         "</div>"
@@ -243,11 +242,11 @@ def _format_update_time(value: float) -> str:
 _CSS = """
 :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; color: #1f2933; background: #f6f7f8; }
-.drawer { position: fixed; top: 0; bottom: 0; z-index: 70; width: min(300px, 86vw); background: #ffffff; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow: auto; transition: transform .18s ease, visibility .18s; }
+body { margin: 0; min-height: 100vh; color: #1f2933; background: #f6f7f8; font-size: 14px; }
+.drawer { position: fixed; top: 0; bottom: 0; z-index: 70; width: min(300px, 86vw); background: #ffffff; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow: auto; transition: transform .18s ease, visibility 0s linear .18s; }
 .drawer-left { left: 0; border-right: 1px solid #d6d9dd; box-shadow: 6px 0 18px rgba(31, 41, 51, .12); transform: translateX(-105%); visibility: hidden; }
 .drawer-right { right: 0; border-left: 1px solid #d6d9dd; box-shadow: -6px 0 18px rgba(31, 41, 51, .12); transform: translateX(105%); visibility: hidden; }
-.drawer.open { transform: translateX(0); visibility: visible; }
+.drawer.open { transform: translateX(0); visibility: visible; transition: transform .18s ease, visibility 0s; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .drawer-head h2 { margin-bottom: 0; }
 .drawer-close { min-height: 30px; padding: 0 9px; font-size: 12px; }
@@ -255,29 +254,29 @@ body { margin: 0; min-height: 100vh; color: #1f2933; background: #f6f7f8; }
 h1, h2 { margin: 0; font-weight: 650; letter-spacing: 0; }
 h1 { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 h2 { font-size: 12px; text-transform: uppercase; color: #69717c; margin-bottom: 10px; }
-.notebook-list, .filter-list { display: flex; flex-direction: column; gap: 8px; }
+.notebook-list { display: flex; flex-direction: column; gap: 8px; }
 .heading-nav { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 14px; padding-bottom: 10px; border-bottom: 1px solid #e3e6ea; }
 .heading-link { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 30px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; }
 .heading-link:hover, .heading-link:focus-visible { background: #eef1f4; }
 .heading-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .heading-page { color: #69717c; font-size: 12px; white-space: nowrap; }
-.heading-empty { margin: 0; color: #69717c; font-size: 13px; }
+.heading-empty { margin: 0; color: #69717c; font-size: 14px; }
 .page-dialog { position: fixed; inset: 0; z-index: 80; background: rgba(31, 41, 51, .55); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .page-dialog[hidden] { display: none; }
 .page-panel { background: #ffffff; border-radius: 10px; box-shadow: 0 12px 40px rgba(15, 23, 42, .28); display: flex; flex-direction: column; max-height: 94vh; max-width: 94vw; overflow: hidden; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid #d6d9dd; }
-.page-header h2 { margin: 0; font-size: 13px; text-transform: uppercase; color: #69717c; }
+.page-header h2 { margin: 0; font-size: 12px; text-transform: uppercase; color: #69717c; }
 .page-actions { display: flex; align-items: center; gap: 8px; }
 .page-stage { overflow: auto; padding: 16px; background: #e9edf1; }
 .page-canvas { position: relative; margin: 0 auto; width: fit-content; line-height: 0; }
-.page-canvas.placing { cursor: crosshair; }
+.page-canvas.placing { cursor: crosshair; outline: 2px dashed #2f6feb; outline-offset: 4px; }
 .page-canvas img { display: block; width: 100%; height: auto; user-select: none; }
 .textbox-layer { position: absolute; inset: 0; line-height: 1.25; }
 .textbox-wrap { position: absolute; line-height: 1.25; }
 .textbox { min-height: 1.2em; padding: 2px 4px; border-radius: 3px; outline: 1px dashed #9db7cf; outline-offset: 2px; background: rgba(255, 255, 255, .82); color: #111827; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
 .textbox:focus { outline: 2px solid #2f6feb; background: #ffffff; }
-.textbox-remove { position: absolute; top: -12px; right: -12px; display: none; width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; }
-.textbox-grip { position: absolute; top: -12px; left: -14px; display: none; width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 50%; font-size: 9px; line-height: 1; cursor: grab; }
+.textbox-remove { position: absolute; top: -12px; right: -12px; display: none; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; }
+.textbox-grip { position: absolute; top: -12px; left: -14px; display: none; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; cursor: grab; }
 .textbox-grip:active { cursor: grabbing; }
 .textbox-wrap:hover .textbox-remove, .textbox-wrap:focus-within .textbox-remove { display: block; }
 .textbox-wrap:hover .textbox-grip, .textbox-wrap:focus-within .textbox-grip { display: block; }
@@ -294,23 +293,26 @@ label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 button { border: 1px solid #b8c0c9; background: #ffffff; color: #1f2933; min-height: 34px; padding: 0 11px; border-radius: 6px; font: inherit; }
 button:disabled { color: #8b949e; background: #f0f2f4; }
 .zoom { min-width: 190px; }
-.status { min-height: 28px; padding: 6px 18px 0; font-size: 13px; color: #43505c; }
+.zoom input { min-height: 24px; }
+.status { min-height: 28px; padding: 6px 18px 0; font-size: 14px; color: #43505c; }
 .status.error { color: #9f2d20; }
 .status.success { color: #266947; }
 .page-grid { --tile-width: 220px; padding: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile-width), 1fr)); gap: 14px; align-items: start; overflow: auto; }
 .page-tile { position: relative; background: #ffffff; border: 1px solid #d6d9dd; border-radius: 8px; min-width: 0; overflow: visible; cursor: grab; }
 .page-tile:active { cursor: grabbing; }
 .page-tile.dragging { opacity: .55; border-color: #6b8fab; }
-.page-meta { height: 34px; padding: 0 9px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #e2e5e8; font-size: 13px; white-space: nowrap; background: #ffffff; border-radius: 8px 8px 0 0; }
-.drag-handle { min-height: 24px; width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; color: #5c6874; background: #f8f9fa; border-color: #ccd3da; font-size: 11px; line-height: 1; }
-.drag-handle:active { cursor: grabbing; }
-.badge { border: 1px solid #bac4cc; border-radius: 999px; padding: 2px 6px; font-size: 11px; color: #43505c; }
-.move-button { min-height: 24px; margin-left: auto; padding: 0 8px; font-size: 12px; cursor: auto; }
+.page-meta { height: 34px; padding: 0 9px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #e2e5e8; font-size: 14px; white-space: nowrap; background: #ffffff; border-radius: 8px 8px 0 0; touch-action: none; }
+.page-menu-button { margin-left: auto; min-width: 28px; min-height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; color: #43505c; cursor: pointer; }
+.page-menu { position: absolute; top: 34px; right: 8px; z-index: 20; min-width: 180px; padding: 4px; display: flex; flex-direction: column; border: 1px solid #b8c0c9; border-radius: 8px; background: #ffffff; box-shadow: 0 10px 26px rgba(31, 41, 51, .18); }
+.page-menu[hidden] { display: none; }
+.page-menu button { border: 0; border-radius: 6px; min-height: 34px; padding: 6px 10px; text-align: left; background: transparent; }
+.page-menu button:hover, .page-menu button:focus-visible { background: #eef1f4; }
+.badge { border: 1px solid #bac4cc; border-radius: 999px; padding: 2px 6px; font-size: 12px; color: #43505c; }
 .move-dialog { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(31, 41, 51, .28); }
 .move-dialog[hidden] { display: none; }
 .move-panel { width: min(420px, 100%); max-height: min(620px, calc(100vh - 48px)); display: flex; flex-direction: column; border: 1px solid #b8c0c9; border-radius: 8px; background: #ffffff; box-shadow: 0 18px 40px rgba(31, 41, 51, .22); overflow: hidden; }
 .move-header { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px 0 14px; border-bottom: 1px solid #e2e5e8; }
-.move-header h2 { margin: 0; text-transform: none; color: #1f2933; font-size: 16px; }
+.move-header h2 { margin: 0; text-transform: none; color: #1f2933; font-size: 20px; }
 .move-close { min-height: 30px; padding: 0 9px; }
 .move-search { margin: 12px 12px 8px; min-height: 36px; border: 1px solid #b8c0c9; border-radius: 6px; padding: 0 10px; font: inherit; }
 .move-list-heading { padding: 0 16px 7px; color: #69717c; font-size: 12px; text-transform: uppercase; }
@@ -319,11 +321,19 @@ button:disabled { color: #8b949e; background: #f0f2f4; }
 .move-target-list button:hover { background: #eef5f8; }
 .move-target-name { color: #1f2933; font-size: 14px; }
 .move-target-meta { color: #69717c; font-size: 12px; }
-.move-empty { padding: 12px 8px; color: #69717c; font-size: 13px; }
+.move-empty { padding: 12px 8px; color: #69717c; font-size: 14px; }
 .page-tile img { display: block; width: 100%; aspect-ratio: 1404 / 1872; object-fit: contain; background: #f9fafb; border-radius: 0 0 8px 8px; }
 @media (max-width: 760px) {
   .toolbar { height: auto; min-height: 64px; align-items: flex-start; flex-direction: column; padding: 12px; }
   .toolbar-actions { flex-wrap: wrap; }
+}
+@media (pointer: coarse) {
+  button, .drawer-close, .heading-link, .notebook { min-height: 44px; }
+  .notebook { display: flex; align-items: center; }
+  .page-menu-button, .textbox-grip, .textbox-remove { min-width: 44px; min-height: 44px; }
+  .page-meta { height: auto; min-height: 44px; }
+  .page-menu { top: 44px; }
+  .zoom input { min-height: 44px; }
 }
 """
 
@@ -338,20 +348,33 @@ const statusEl = document.querySelector('#organizer-status');
 let originalOrder = currentOrder();
 let draggedTile = null;
 let pointerDragging = false;
+let pointerTap = null;
 let movingPage = false;
 let dragStartedDirty = false;
 let dragSlots = [];
 let pointerDropTarget = null;
 let activeMoveTile = null;
+let moveOpener = null;
 const notebooksDrawer = document.querySelector('#notebooks-drawer');
-const headersDrawer = document.querySelector('#headers-drawer');
+const headingsDrawer = document.querySelector('#headings-drawer');
 
-function setDrawer(drawer, open) {
+const drawerOpeners = new Map();
+
+function setDrawer(drawer, open, moveFocus = true) {
   if (!drawer) return;
+  const wasOpen = drawer.classList.contains('open');
   drawer.classList.toggle('open', open);
   drawer.setAttribute('aria-hidden', String(!open));
   const toggle = document.querySelector('[aria-controls="' + drawer.id + '"]');
   if (toggle) toggle.setAttribute('aria-expanded', String(open));
+  if (open && !wasOpen) {
+    drawerOpeners.set(drawer, document.activeElement);
+    if (moveFocus) (drawer.querySelector('.drawer-close') || drawer).focus();
+  } else if (!open && wasOpen) {
+    const opener = drawerOpeners.get(drawer);
+    drawerOpeners.delete(drawer);
+    if (drawer.contains(document.activeElement) && opener && opener.isConnected) opener.focus();
+  }
 }
 
 function toggleDrawer(drawer) {
@@ -361,12 +384,12 @@ function toggleDrawer(drawer) {
 
 function closeDrawers() {
   setDrawer(notebooksDrawer, false);
-  setDrawer(headersDrawer, false);
+  setDrawer(headingsDrawer, false);
 }
 
 function maybeOpenNotebooksDrawer(clientX) {
   if (clientX <= 72 && notebooksDrawer && !notebooksDrawer.classList.contains('open')) {
-    setDrawer(notebooksDrawer, true);
+    setDrawer(notebooksDrawer, true, false);
   }
 }
 
@@ -597,10 +620,17 @@ function filterMoveTargets() {
   if (empty) empty.hidden = visibleCount !== 0;
 }
 
+function visibleOpener(tile) {
+  const focused = document.activeElement;
+  const usable = focused instanceof HTMLElement && focused !== document.body && focused.getClientRects().length > 0;
+  return usable ? focused : tile.querySelector('.page-menu-button');
+}
+
 function openMoveDialog(tile) {
   const dialog = document.querySelector('.move-dialog');
   if (!dialog || !tile) return;
   activeMoveTile = tile;
+  moveOpener = visibleOpener(tile);
   dialog.hidden = false;
   const search = dialog.querySelector('#move-search');
   if (search) {
@@ -612,8 +642,12 @@ function openMoveDialog(tile) {
 
 function closeMoveDialog() {
   const dialog = document.querySelector('.move-dialog');
+  const wasOpen = Boolean(dialog && !dialog.hidden);
   if (dialog) dialog.hidden = true;
   activeMoveTile = null;
+  const focusLost = dialog.contains(document.activeElement) || document.activeElement === document.body;
+  if (wasOpen && focusLost && moveOpener && moveOpener.isConnected) moveOpener.focus();
+  moveOpener = null;
 }
 
 function notebookDropTargetFromPointer(clientX, clientY) {
@@ -630,7 +664,7 @@ function updatePointerDropTarget(target) {
 }
 
 grid?.addEventListener('dragstart', (event) => {
-  if (event.target.closest('.move-button, .move-dialog')) {
+  if (event.target.closest('.page-menu-button, .page-menu, .move-dialog')) {
     event.preventDefault();
     return;
   }
@@ -659,18 +693,20 @@ grid?.addEventListener('dragend', () => {
 });
 
 grid?.addEventListener('pointerdown', (event) => {
-  if (event.button !== 0 || event.target.closest('.move-button, .move-dialog')) return;
+  if (event.button !== 0 || event.target.closest('.page-menu-button, .page-menu, .move-dialog')) return;
   const tile = event.target.closest('.page-tile');
   if (!tile) return;
   event.preventDefault();
   startDrag(tile);
   pointerDragging = true;
+  pointerTap = { x: event.clientX, y: event.clientY, tile };
   event.target.setPointerCapture?.(event.pointerId);
 });
 
 grid?.addEventListener('pointermove', (event) => {
   if (!pointerDragging) return;
   event.preventDefault();
+  if (pointerTap && Math.hypot(event.clientX - pointerTap.x, event.clientY - pointerTap.y) > 6) pointerTap = null;
   maybeOpenNotebooksDrawer(event.clientX);
   const target = notebookDropTargetFromPointer(event.clientX, event.clientY);
   updatePointerDropTarget(target);
@@ -681,6 +717,8 @@ grid?.addEventListener('pointermove', (event) => {
 async function endPointerDrag(event) {
   if (!pointerDragging) return;
   const target = pointerDropTarget || notebookDropTargetFromPointer(event.clientX, event.clientY);
+  const tapped = event.type === 'pointerup' && pointerTap ? pointerTap.tile : null;
+  pointerTap = null;
   pointerDragging = false;
   if (target && draggedTile) {
     await movePageToNotebook(draggedTile, target.dataset.notebookName);
@@ -690,6 +728,7 @@ async function endPointerDrag(event) {
   clearDrag();
   setStatus('');
   updateOrderButtons();
+  if (tapped) await openPageView(tapped);
 }
 
 grid?.addEventListener('pointerup', endPointerDrag);
@@ -700,28 +739,57 @@ applyOrder?.addEventListener('click', applyReorder);
 refreshNote?.addEventListener('click', refreshNotebook);
 
 document.querySelector('#open-notebooks')?.addEventListener('click', () => toggleDrawer(notebooksDrawer));
-document.querySelector('#open-headers')?.addEventListener('click', () => toggleDrawer(headersDrawer));
+document.querySelector('#open-headings')?.addEventListener('click', () => toggleDrawer(headingsDrawer));
 document.querySelectorAll('[data-close-drawer]').forEach((button) => button.addEventListener('click', closeDrawers));
 document.addEventListener('click', (event) => {
+  closePageMenus();
   if (event.target.closest('.drawer') || event.target.closest('.drawer-toggle')) return;
   closeDrawers();
 });
 
+function closePageMenus(except) {
+  document.querySelectorAll('.page-menu:not([hidden])').forEach((menu) => {
+    if (menu === except) return;
+    menu.hidden = true;
+    const button = menu.closest('.page-tile')?.querySelector('.page-menu-button');
+    if (button) button.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function togglePageMenu(button) {
+  const menu = button.closest('.page-tile')?.querySelector('.page-menu');
+  if (!menu) return;
+  const opening = menu.hidden;
+  closePageMenus(menu);
+  menu.hidden = !opening;
+  button.setAttribute('aria-expanded', String(opening));
+  if (opening) menu.querySelector('button')?.focus();
+}
+
 grid?.addEventListener('click', async (event) => {
-  const moveButton = event.target.closest('.move-button');
-  if (moveButton) {
+  const menuButton = event.target.closest('.page-menu-button');
+  if (menuButton) {
     event.preventDefault();
     event.stopPropagation();
-    const tile = moveButton.closest('.page-tile');
-    activeMoveTile = tile;
-    openMoveDialog(tile);
+    togglePageMenu(menuButton);
     return;
   }
-  const textButton = event.target.closest('.text-button');
-  if (textButton) {
+  const openItem = event.target.closest('.open-page');
+  if (openItem) {
     event.preventDefault();
     event.stopPropagation();
-    await openPageView(textButton.closest('.page-tile'));
+    closePageMenus();
+    await openPageView(openItem.closest('.page-tile'));
+    return;
+  }
+  const moveItem = event.target.closest('.move-page');
+  if (moveItem) {
+    event.preventDefault();
+    event.stopPropagation();
+    closePageMenus();
+    const tile = moveItem.closest('.page-tile');
+    activeMoveTile = tile;
+    openMoveDialog(tile);
     return;
   }
 });
@@ -736,18 +804,52 @@ document.addEventListener('click', async (event) => {
 });
 
 document.addEventListener('click', (event) => {
-  if (event.target.closest('.move-panel') || event.target.closest('.move-button')) return;
+  if (event.target.closest('.move-panel') || event.target.closest('.move-page')) return;
   closeMoveDialog();
 });
 
 document.querySelector('.move-close')?.addEventListener('click', closeMoveDialog);
 document.querySelector('#move-search')?.addEventListener('input', filterMoveTargets);
+function openSurface() {
+  if (pageDialog && !pageDialog.hidden) return pageDialog;
+  const moveDialog = document.querySelector('.move-dialog');
+  if (moveDialog && !moveDialog.hidden) return moveDialog;
+  return document.querySelector('.drawer.open');
+}
+
+function tabbableIn(container) {
+  const selector = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
+  return [...container.querySelectorAll(selector)].filter(
+    (el) => !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'
+  );
+}
+
+function keepFocusIn(event, container) {
+  const items = tabbableIn(container);
+  if (!items.length) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || !container.contains(active))) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && (active === last || !container.contains(active))) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     closePageView();
     closeMoveDialog();
     closeDrawers();
+    closePageMenus();
+    return;
   }
+  if (event.key !== 'Tab') return;
+  const surface = openSurface();
+  if (surface) keepFocusIn(event, surface);
 });
 
 document.querySelectorAll('[data-drop-target="notebook"]').forEach((target) => {
@@ -772,22 +874,6 @@ document.querySelectorAll('[data-drop-target="notebook"]').forEach((target) => {
   });
 });
 
-function applyFilters() {
-  const active = [...document.querySelectorAll('[data-filter]:checked')].map((el) => el.dataset.filter);
-  document.querySelectorAll('.page-tile').forEach((tile) => {
-    const visible = active.every((filter) => {
-      if (filter === 'starred') return tile.dataset.starred === 'true';
-      if (filter === 'headings') return Number(tile.dataset.headings) > 0;
-      if (filter === 'keywords') return Number(tile.dataset.keywords) > 0;
-      if (filter === 'links') return Number(tile.dataset.links) > 0;
-      return true;
-    });
-    tile.hidden = !visible;
-  });
-}
-
-document.querySelectorAll('[data-filter]').forEach((el) => el.addEventListener('change', applyFilters));
-
 document.querySelectorAll('[data-jump-page]').forEach((el) => el.addEventListener('click', () => {
   const tile = document.querySelector('.page-tile[data-page-id="' + el.dataset.jumpPage + '"]');
   if (!tile) return;
@@ -803,9 +889,14 @@ const pageCanvasImage = document.querySelector('#page-canvas-image');
 const textboxLayer = document.querySelector('#textbox-layer');
 const pageDialogTitle = document.querySelector('#page-dialog-title');
 const addTextBoxButton = document.querySelector('#add-text-box');
+const PAGE_MIN_SCALE = 0.45;
+const PAGE_MAX_SCALE = 0.75;
+const PAGE_STAGE_PADDING = 32;
+const PAGE_NARROW_WIDTH = 700;
 let activePage = null;
 let activeTextBoxes = [];
 let placingTextBox = false;
+let pageOpener = null;
 const textBoxSaveTimers = new Map();
 
 function pageScale() {
@@ -815,6 +906,25 @@ function pageScale() {
 
 function scaleTextBoxes() {
   if (pageCanvas && activePage) pageCanvas.style.setProperty('--page-scale', String(pageScale()));
+}
+
+function pageFitWidth() {
+  if (!activePage) return null;
+  const header = pageDialog?.querySelector('.page-header');
+  const headerHeight = header ? header.getBoundingClientRect().height : 56;
+  const maxWidth = window.innerWidth * 0.94 - PAGE_STAGE_PADDING;
+  const maxHeight = window.innerHeight * 0.94 - headerHeight - PAGE_STAGE_PADDING;
+  const fit = Math.min(maxWidth / activePage.width, maxHeight / activePage.height);
+  const floor = window.innerWidth < PAGE_NARROW_WIDTH ? PAGE_MIN_SCALE : 0;
+  const scale = Math.min(PAGE_MAX_SCALE, Math.max(fit, floor));
+  return Math.round(activePage.width * scale);
+}
+
+function fitPageToStage() {
+  if (!pageCanvas || !activePage) return;
+  const fitWidth = pageFitWidth();
+  if (fitWidth) pageCanvas.style.width = fitWidth + 'px';
+  scaleTextBoxes();
 }
 
 function positionTextBox(box) {
@@ -897,6 +1007,27 @@ function startTextBoxDrag(event, box) {
   window.addEventListener('pointercancel', onUp);
 }
 
+function pageTileFor(pageId) {
+  return [...document.querySelectorAll('.page-tile')].find((tile) => tile.dataset.pageId === pageId) || null;
+}
+
+function updateTileTextBadge(pageId) {
+  const meta = pageTileFor(pageId)?.querySelector('.page-meta');
+  const menuButton = meta?.querySelector('.page-menu-button');
+  if (!meta || !menuButton) return;
+  const hasBoxes = activeTextBoxes.some((box) => box.page_id === pageId && String(box.text || '').trim());
+  const badge = meta.querySelector('[data-badge="text"]');
+  if (hasBoxes && !badge) {
+    const next = document.createElement('span');
+    next.className = 'badge';
+    next.dataset.badge = 'text';
+    next.textContent = 'Text';
+    meta.insertBefore(next, menuButton);
+  } else if (!hasBoxes && badge) {
+    badge.remove();
+  }
+}
+
 function scheduleTextBoxSave(box) {
   if (textBoxSaveTimers.has(box.id)) clearTimeout(textBoxSaveTimers.get(box.id));
   textBoxSaveTimers.set(box.id, setTimeout(() => saveTextBox(box), 600));
@@ -931,6 +1062,7 @@ async function saveTextBox(box) {
     return;
   }
   box.saved = true;
+  updateTileTextBadge(box.page_id);
 }
 
 async function deleteTextBox(box) {
@@ -944,6 +1076,7 @@ async function deleteTextBox(box) {
   activeTextBoxes = activeTextBoxes.filter((item) => item.id !== box.id);
   const wrap = textboxLayer?.querySelector('[data-box-id="' + box.id + '"]');
   if (wrap) wrap.remove();
+  updateTileTextBadge(box.page_id);
 }
 
 async function openPageView(tile) {
@@ -956,14 +1089,15 @@ async function openPageView(tile) {
   activeTextBoxes = [];
   placingTextBox = false;
   pageCanvas.classList.remove('placing');
+  addTextBoxButton?.setAttribute('aria-pressed', 'false');
   textboxLayer.innerHTML = '';
   if (pageDialogTitle) pageDialogTitle.textContent = tile.querySelector('.page-number')?.textContent || 'Page';
   const revision = grid.dataset.revision || '';
   pageCanvasImage.src = '/api/notebooks/' + encodeURIComponent(notebookName) + '/pages/' + encodeURIComponent(pageId) + '/image?scale=0.75&revision=' + encodeURIComponent(revision);
-  const displayWidth = Math.min(Math.round(window.innerWidth * 0.72), Math.round(width * 0.75));
-  pageCanvas.style.width = Math.max(240, displayWidth) + 'px';
+  pageOpener = visibleOpener(tile);
   pageDialog.hidden = false;
-  scaleTextBoxes();
+  fitPageToStage();
+  addTextBoxButton?.focus();
   try {
     const response = await fetch('/api/notebooks/' + encodeURIComponent(notebookName) + '/textboxes');
     if (!response.ok) return;
@@ -984,12 +1118,16 @@ function closePageView() {
   activePage = null;
   activeTextBoxes = [];
   if (textboxLayer) textboxLayer.innerHTML = '';
+  if (pageOpener && pageOpener.isConnected) pageOpener.focus();
+  pageOpener = null;
 }
 
 function startTextBoxPlacement() {
   if (!activePage || !pageCanvas) return;
   placingTextBox = true;
   pageCanvas.classList.add('placing');
+  addTextBoxButton?.setAttribute('aria-pressed', 'true');
+  setStatus('Click the page where the text box goes.');
 }
 
 pageCanvas?.addEventListener('click', (event) => {
@@ -1001,6 +1139,8 @@ pageCanvas?.addEventListener('click', (event) => {
   const pointY = ((event.clientY - rect.top) / rect.height) * activePage.height;
   placingTextBox = false;
   pageCanvas.classList.remove('placing');
+  addTextBoxButton?.setAttribute('aria-pressed', 'false');
+  setStatus('');
   const box = {
     id: Math.random().toString(16).slice(2, 14),
     page_id: activePage.pageId,
@@ -1019,5 +1159,5 @@ pageCanvas?.addEventListener('click', (event) => {
 
 addTextBoxButton?.addEventListener('click', startTextBoxPlacement);
 document.querySelector('.page-close')?.addEventListener('click', closePageView);
-window.addEventListener('resize', scaleTextBoxes);
+window.addEventListener('resize', fitPageToStage);
 """

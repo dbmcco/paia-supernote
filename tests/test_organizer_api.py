@@ -954,3 +954,46 @@ async def test_text_boxes_save_list_remove_and_land_in_the_snapshot(tmp_path) ->
     assert api.remove_text_box("LFW", box_id) == {"ok": True, "id": box_id}
     third = await api.get_snapshot("LFW")
     assert third["pages"]["page-a"]["textboxes"] == []
+
+
+class _ArtifactUploader(_FakeUploader):
+    async def list_notebooks(self) -> list[dict]:
+        return [
+            {"fileName": "Quick.note", "isFolder": "N", "id": "q", "updateTime": 1},
+            {"fileName": "Mgmt_CONFLICT_20261221074357036.note", "isFolder": "N", "id": "c", "updateTime": 2},
+            {"fileName": ".20240120_094205_54e0d50fedc6_tmp.note", "isFolder": "N", "id": "t", "updateTime": 3},
+            {"fileName": "PaiaUploadProbe_CONFLICT_20261225.note", "isFolder": "N", "id": "p", "updateTime": 4},
+        ]
+
+
+@pytest.mark.asyncio
+async def test_list_notebooks_hides_cloud_write_artifacts(tmp_path) -> None:
+    organizer_api = _api_module()
+    api = organizer_api.OrganizerApi(
+        uploader=_ArtifactUploader(),
+        snapshot_loader=lambda _name, _bytes: _snapshot(),
+        image_cache=_FakeCache(tmp_path / "page.png"),
+        page_renderer=lambda _snapshot, _page_id: Image.new("RGB", (20, 10), "white"),
+    )
+
+    result = await api.list_notebooks()
+
+    assert [notebook["name"] for notebook in result] == ["Quick"]
+
+
+def test_first_text_line_drops_a_short_line_and_cuts_a_long_one() -> None:
+    organizer_api = _api_module()
+
+    assert organizer_api.first_text_line("**THE WORK VS TOOLS**\n\nbody line") == "THE WORK VS TOOLS"
+    assert organizer_api.first_text_line("GWN\nsecond line") is None
+    assert organizer_api.first_text_line("") is None
+
+    long_line = "lets Sar I want my Claude Deselup as my pattern including any artefacts " + "word " * 20
+    label = organizer_api.first_text_line(long_line)
+
+    assert label is not None
+    assert label.endswith("\u2026")
+    assert len(label) <= 81
+    stem = label[:-1]
+    assert long_line.startswith(stem)
+    assert long_line[len(stem)] == " "

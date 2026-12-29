@@ -30,6 +30,12 @@ LISTING_TTL_S = 5.0
 # anyway so a stale page cannot pin forever.
 SNAPSHOT_MAX_AGE_S = 600.0
 
+# Heading labels are the page's own OCR first line: a line shorter than this
+# is noise more often than a title, and one longer than the limit is cut at
+# its last whole word.
+HEADING_LABEL_MIN = 4
+HEADING_LABEL_LIMIT = 80
+
 
 @dataclass(slots=True)
 class _ListingCache:
@@ -76,9 +82,12 @@ class OrganizerApi:
             file_name = str(entry.get("fileName") or "")
             if entry.get("isFolder") == "Y" or not file_name.endswith(".note"):
                 continue
+            name = file_name[:-5]
+            if is_cloud_artifact(name):
+                continue
             notebooks.append(
                 {
-                    "name": file_name[:-5],
+                    "name": name,
                     "file_name": file_name,
                     "file_id": entry.get("id"),
                     "update_time": entry.get("updateTime"),
@@ -496,11 +505,28 @@ def _serialize_headings(headings: list[Any], page_text: str) -> list[dict[str, A
     ]
 
 
+def is_cloud_artifact(name: str) -> bool:
+    """A leftover of a cloud write (conflict copy, temp file), not a notebook."""
+    return name.startswith(".") or "_CONFLICT_" in name or name.endswith("_tmp")
+
+
 def first_text_line(page_text: str) -> str | None:
+    """First line of the page OCR, as a heading label.
+
+    A line too short to be a title is dropped (the heading then names its page
+    number instead), and a long one is cut at its last whole word.
+    """
     for line in (page_text or "").splitlines():
         cleaned = line.strip().strip("*#_ ").strip()
-        if cleaned:
-            return cleaned[:80]
+        if not cleaned:
+            continue
+        if len(cleaned) < HEADING_LABEL_MIN:
+            return None
+        if len(cleaned) <= HEADING_LABEL_LIMIT:
+            return cleaned
+        cut = cleaned[:HEADING_LABEL_LIMIT]
+        word_break = cut.rfind(" ")
+        return (cut[:word_break] if word_break > 0 else cut).rstrip() + "\u2026"
     return None
 
 

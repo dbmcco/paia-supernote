@@ -52,7 +52,7 @@ def _snapshot_payload() -> dict:
     }
 
 
-def test_render_index_includes_page_grid_zoom_and_filters() -> None:
+def test_render_index_includes_page_grid_and_zoom() -> None:
     organizer_ui = _ui_module()
 
     html = organizer_ui.render_index(
@@ -62,10 +62,8 @@ def test_render_index_includes_page_grid_zoom_and_filters() -> None:
 
     assert '<main class="page-grid"' in html
     assert 'type="range"' in html
-    assert 'data-filter="starred"' in html
-    assert 'data-filter="headings"' in html
-    assert 'data-filter="keywords"' in html
-    assert 'data-filter="links"' in html
+    assert 'data-filter' not in html
+    assert 'type="checkbox"' not in html
     assert html.count('class="page-tile"') == 2
 
 
@@ -117,8 +115,9 @@ def test_render_index_includes_drag_apply_controls_and_contract() -> None:
     assert 'id="organizer-status"' in html
     assert 'draggable="true"' in html
     assert html.count('draggable="true"') == 2
-    assert html.count('class="drag-handle"') == 2
-    assert 'aria-label="Drag page"' in html
+    assert html.count('class="drag-handle"') == 0
+    assert html.count('class="page-menu-button"') == 2
+    assert html.count('class="page-menu"') == 2
     assert "touch-action: none" in html
     assert "/reorder/preview" in html
     assert "/reorder/apply" in html
@@ -200,8 +199,8 @@ def test_render_index_includes_shared_searchable_move_picker_for_other_notes() -
     assert "Search notes" in html
     assert ">Recent notes<" in html
     assert html.count('class="move-target-list"') == 1
-    assert html.count('class="move-button"') == 2
-    assert html.count('aria-label="Move page to another note"') == 2
+    assert html.count('class="move-page"') == 2
+    assert html.count('>Move to another note<') == 2
     assert html.count('<button type="button" data-move-target="notebook"') == 2
     assert 'data-move-notebook="Quick"' in html
     assert 'data-move-notebook="Project Notes"' in html
@@ -268,7 +267,7 @@ def test_render_index_allows_dragging_from_card_except_move_menu() -> None:
     )
 
     assert "event.target.closest('.page-tile')" in html
-    assert "event.target.closest('.move-button, .move-dialog')" in html
+    assert "event.target.closest('.page-menu-button, .page-menu, .move-dialog')" in html
     assert "event.target.closest('.drag-handle')" not in html
     assert "cursor: grab" in html
 
@@ -305,7 +304,7 @@ def test_render_index_puts_the_notebook_select_in_a_left_drawer() -> None:
     assert 'data-filter="headings"' not in left
 
 
-def test_render_index_puts_the_headers_selection_in_a_right_drawer() -> None:
+def test_render_index_puts_the_headings_in_a_right_drawer() -> None:
     organizer_ui = _ui_module()
 
     html = organizer_ui.render_index(
@@ -313,13 +312,15 @@ def test_render_index_puts_the_headers_selection_in_a_right_drawer() -> None:
         snapshot=_snapshot_payload(),
     )
 
-    assert 'id="headers-drawer"' in html
+    assert 'id="headings-drawer"' in html
     assert 'class="drawer drawer-right"' in html
-    assert 'id="open-headers"' in html
-    assert 'aria-controls="headers-drawer"' in html
-    right = html.split('id="headers-drawer"')[1].split("</aside>")[0]
-    for key in ("starred", "headings", "keywords", "links"):
-        assert f'data-filter="{key}"' in right
+    assert 'id="open-headings"' in html
+    assert 'aria-controls="headings-drawer"' in html
+    assert 'id="open-headers"' not in html
+    assert '>Headers<' not in html
+    right = html.split('id="headings-drawer"')[1].split("</aside>")[0]
+    assert ">Headings<" in right
+    assert 'data-filter' not in right
     assert 'class="notebook-list"' not in right
 
 
@@ -334,7 +335,9 @@ def test_render_index_drawers_open_and_close_from_the_toolbar() -> None:
     assert "function setDrawer" in html
     assert "function toggleDrawer" in html
     assert "notebooksDrawer" in html
-    assert "headersDrawer" in html
+    assert "headingsDrawer" in html
+    assert "drawerOpeners" in html
+    assert "drawer.querySelector('.drawer-close')" in html
     assert "classList.toggle('open'" in html
     assert "aria-expanded" in html
     assert "Escape" in html
@@ -348,7 +351,7 @@ def test_render_index_lists_headings_in_the_headers_drawer_to_navigate_by() -> N
         snapshot=_snapshot_payload(),
     )
 
-    right = html.split('id="headers-drawer"')[1].split("</aside>")[0]
+    right = html.split('id="headings-drawer"')[1].split("</aside>")[0]
     assert 'class="heading-nav"' in right
     assert 'data-jump-page="page-a"' in right
     assert "THE WORK VS TOOLS FOR WORK" in right
@@ -377,12 +380,12 @@ def test_render_index_heading_nav_says_so_when_a_notebook_has_none() -> None:
 
     html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=snapshot)
 
-    right = html.split('id="headers-drawer"')[1].split("</aside>")[0]
+    right = html.split('id="headings-drawer"')[1].split("</aside>")[0]
     assert "No headings in this notebook." in right
 
 
 
-def test_render_index_gives_each_page_a_text_button_and_a_page_view_dialog() -> None:
+def test_render_index_gives_each_page_a_menu_and_a_page_view_dialog() -> None:
     organizer_ui = _ui_module()
 
     html = organizer_ui.render_index(
@@ -390,7 +393,9 @@ def test_render_index_gives_each_page_a_text_button_and_a_page_view_dialog() -> 
         snapshot=_snapshot_payload(),
     )
 
-    assert 'class="text-button"' in html
+    assert 'class="page-menu-button"' in html
+    assert html.count('class="open-page"') == 2
+    assert 'role="menu"' in html
     assert 'id="page-dialog"' in html
     assert 'id="add-text-box"' in html
     assert 'id="textbox-layer"' in html
@@ -413,3 +418,84 @@ def test_render_index_text_boxes_have_a_drag_grip_to_move_them() -> None:
     assert "startTextBoxDrag" in html
     assert "pointerdown" in html
     assert "Move text box" in html
+
+
+def test_render_index_marks_a_page_that_carries_text_boxes() -> None:
+    organizer_ui = _ui_module()
+    snapshot = _snapshot_payload()
+    snapshot["pages"]["page-a"]["textbox_count"] = 2
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=snapshot)
+
+    tiles = html.split('<article class="page-tile"')
+    first = tiles[1].split("</article>")[0]
+    second = tiles[2].split("</article>")[0]
+    assert 'data-badge="text"' in first
+    assert ">Text<" in first
+    assert 'data-badge="text"' not in second
+    assert "function updateTileTextBadge" in html
+
+
+def test_render_index_page_view_fits_the_stage_not_the_viewport_width() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert "function pageFitWidth" in html
+    assert "function fitPageToStage" in html
+    assert "const PAGE_MIN_SCALE = 0.45;" in html
+    assert "window.innerWidth * 0.72" not in html
+    assert "window.addEventListener('resize', fitPageToStage);" in html
+
+
+def test_render_index_focus_moves_into_what_opens_and_comes_back() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert "function openSurface" in html
+    assert "function keepFocusIn" in html
+    assert "addTextBoxButton?.focus()" in html
+    assert "if (pageOpener && pageOpener.isConnected) pageOpener.focus();" in html
+    assert "if (wasOpen && focusLost && moveOpener && moveOpener.isConnected) moveOpener.focus();" in html
+
+
+def test_render_index_tapping_a_tile_opens_its_page() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert "pointerTap" in html
+    assert "if (tapped) await openPageView(tapped);" in html
+
+
+def test_render_index_tile_menu_opens_the_page_and_the_move_picker() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert "function togglePageMenu" in html
+    assert "event.target.closest('.open-page')" in html
+    assert "event.target.closest('.move-page')" in html
+    assert "aria-haspopup=\"true\"" in html
+
+
+def test_render_index_touch_targets_reach_forty_four_px() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert "@media (pointer: coarse)" in html
+    assert "min-width: 44px; min-height: 44px;" in html
+    assert "font-size: 11px" not in html
+    assert "font-size: 13px" not in html
+
+
+def test_render_index_arms_the_add_text_box_button_visibly() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert 'id="add-text-box" type="button" aria-pressed="false"' in html
+    assert "addTextBoxButton?.setAttribute('aria-pressed', 'true')" in html
+    assert "Click the page where the text box goes." in html
