@@ -192,6 +192,21 @@ def test_organizer_route_renders_selected_notebook_grid(tmp_path: Path) -> None:
     assert api.snapshots == ["Quick"]
 
 
+def test_organizer_route_streams_the_shell_before_the_snapshot(tmp_path: Path) -> None:
+    api = _FakeOrganizerApi(tmp_path / "page.png")
+
+    with _RunningServer(api) as server:
+        with urlopen(f"{server.base_url}/organizer?notebook=Quick", timeout=5) as response:
+            headers = {name.lower(): value for name, value in response.headers.items()}
+            html = response.read().decode("utf-8")
+
+    assert "content-length" not in headers
+    assert response.status == 200
+    assert 'class="page-skeleton"' in html
+    assert '<article class="page-tile"' in html
+    assert html.rstrip().endswith("</html>")
+
+
 def test_api_routes_return_notebooks_and_snapshot_json(tmp_path: Path) -> None:
     api = _FakeOrganizerApi(tmp_path / "page.png")
 

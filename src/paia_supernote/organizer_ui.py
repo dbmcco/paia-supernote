@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from html import escape
 from typing import Any
@@ -8,6 +9,28 @@ from urllib.parse import quote
 
 def render_index(*, notebooks: list[dict[str, Any]], snapshot: dict[str, Any]) -> str:
     notebook_name = str(snapshot.get("notebook_name") or "")
+    return (
+        render_head(
+            notebooks=notebooks,
+            notebook_name=notebook_name,
+            heading_html=_render_heading_nav(snapshot),
+        )
+        + render_tiles(notebook_name=notebook_name, snapshot=snapshot, notebooks=notebooks)
+        + render_tail(
+            notebooks=notebooks,
+            notebook_name=notebook_name,
+            revision=str(snapshot.get("revision") or ""),
+            snapshot=snapshot,
+        )
+    )
+
+
+def render_head(*, notebooks: list[dict[str, Any]], notebook_name: str, heading_html: str = "") -> str:
+    """Everything above the tiles, with a skeleton grid.
+
+    Sent on its own so the browser shows the shell and a skeleton while the
+    notebook downloads; the tiles and the tail follow in the same response.
+    """
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -22,16 +45,15 @@ def render_index(*, notebooks: list[dict[str, Any]], snapshot: dict[str, Any]) -
       <h2>Notebooks</h2>
       <button class="drawer-close" type="button" data-close-drawer aria-label="Close notebooks">Close</button>
     </div>
-    <nav class="notebook-list">{_render_notebooks(notebooks, notebook_name)}</nav>
+    <input id="notebook-filter" class="notebook-filter" type="search" placeholder="Filter notebooks" aria-label="Filter notebooks" autocomplete="off">
+    <nav class="notebook-list">{_render_notebooks(notebooks, notebook_name)}<p class="notebook-empty" hidden>No notebooks match</p></nav>
   </aside>
   <aside class="drawer drawer-right" id="headings-drawer" aria-hidden="true" aria-label="Headings">
     <div class="drawer-head">
       <h2>Headings</h2>
       <button class="drawer-close" type="button" data-close-drawer aria-label="Close headings">Close</button>
     </div>
-    <nav class="heading-nav" aria-label="Headings">
-      {_render_heading_nav(snapshot)}
-    </nav>
+    <nav class="heading-nav" aria-label="Headings">{heading_html}</nav>
   </aside>
   <section class="workspace">
     <header class="toolbar">
@@ -41,23 +63,58 @@ def render_index(*, notebooks: list[dict[str, Any]], snapshot: dict[str, Any]) -
       </div>
       <div class="toolbar-actions">
         <button id="refresh-note" type="button">Refresh</button>
-        <button id="undo-order" type="button" disabled>Undo</button>
-        <button id="apply-order" type="button" disabled>Apply</button>
-        <label class="zoom">Zoom <input type="range" min="160" max="420" value="220"></label>
+        <div class="density" role="group" aria-label="Tile size">
+          <button type="button" data-density="s" aria-pressed="false" title="Small tiles">S</button>
+          <button type="button" data-density="m" aria-pressed="true" title="Medium tiles">M</button>
+          <button type="button" data-density="l" aria-pressed="false" title="Large tiles">L</button>
+        </div>
         <button id="open-headings" class="drawer-toggle" type="button" aria-controls="headings-drawer" aria-expanded="false">Headings</button>
       </div>
     </header>
     <div id="organizer-status" class="status" role="status" aria-live="polite"></div>
-    <main class="page-grid" data-notebook="{escape(notebook_name)}" data-revision="{escape(str(snapshot.get("revision") or ""))}">
-      {_render_pages(notebook_name, snapshot, notebooks)}
-    </main>
+    <main class="page-grid" data-notebook="{escape(notebook_name)}" data-revision="">
+      {_render_skeleton()}
+"""
+
+
+def render_tiles(*, notebook_name: str, snapshot: dict[str, Any], notebooks: list[dict[str, Any]]) -> str:
+    return _render_pages(notebook_name, snapshot, notebooks)
+
+
+def render_tail(
+    *,
+    notebooks: list[dict[str, Any]],
+    notebook_name: str,
+    revision: str,
+    snapshot: dict[str, Any] | None = None,
+) -> str:
+    """The rest of the document: closing tags, dialogs, the order bar and the script."""
+    heading_html = _render_heading_nav(snapshot) if snapshot is not None else ""
+    fill_headings = ""
+    if heading_html:
+        fill_headings = (
+            '<script>var headingNav = document.querySelector(".heading-nav"); '
+            f"if (headingNav && !headingNav.children.length) headingNav.innerHTML = {json.dumps(heading_html)};</script>\n  "
+        )
+    return f"""    </main>
+    <div class="order-bar" id="order-bar" hidden>
+      <span class="order-bar-text" id="order-bar-text"></span>
+      <button id="undo-order" type="button">Undo</button>
+      <button id="apply-order" class="primary" type="button">Apply</button>
+    </div>
   </section>
   {_render_move_dialog(notebook_name, notebooks)}
   {_render_page_dialog()}
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  {fill_headings}<script>document.querySelector(".page-grid").dataset.revision = {json.dumps(revision)};</script>
   <script>{_JS}</script>
 </body>
 </html>
 """
+
+
+def _render_skeleton() -> str:
+    return "\n      ".join('<div class="page-skeleton" aria-hidden="true"></div>' for _ in range(8))
 
 
 def _render_notebooks(notebooks: list[dict[str, Any]], current: str) -> str:
@@ -65,8 +122,12 @@ def _render_notebooks(notebooks: list[dict[str, Any]], current: str) -> str:
     for notebook in notebooks:
         name = str(notebook.get("name") or "")
         active = " active" if name == current else ""
+        updated = _format_update_time(_numeric_update_time(notebook.get("update_time")))
+        updated = updated.replace("Modified ", "")
         items.append(
-            f'<a class="notebook{active}" href="/organizer?notebook={quote(name)}" data-drop-target="notebook" data-notebook-name="{escape(name)}">{escape(name)}</a>'
+            f'<a class="notebook{active}" href="/organizer?notebook={quote(name)}" data-drop-target="notebook" data-notebook-name="{escape(name)}" title="{escape(name)}">'
+            f'<span class="notebook-name">{escape(name)}</span>'
+            f'<span class="notebook-meta">{escape(updated)}</span></a>'
         )
     return "\n".join(items)
 
@@ -121,8 +182,8 @@ def _render_pages(
         )
         tiles.append(
             f"""<article class="page-tile" draggable="true" data-page-id="{escape(str(page_id))}" data-page-width="{int(page.get('image_width') or 0)}" data-page-height="{int(page.get('image_height') or 0)}" data-position="{index + 1}" data-starred="{str(starred).lower()}" data-headings="{heading_count}" data-keywords="{keyword_count}" data-links="{link_count}">
-  <div class="page-meta"><span class="page-number">Page {page_number}</span>{badges}<button class="page-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Page {page_number} actions" title="Page actions">&#8943;</button><div class="page-menu" role="menu" hidden><button class="open-page" type="button" role="menuitem">Open page</button><button class="move-page" type="button" role="menuitem">Move to another note</button></div></div>
-  <img src="{image_src}" alt="Page {page_number}" loading="lazy" decoding="async">
+  <div class="page-frame"><img src="{image_src}" alt="Page {page_number}" loading="lazy" decoding="async"></div>
+  <div class="page-meta"><span class="page-number">Page {page_number}</span><span class="page-badges">{badges}</span><button class="page-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Page {page_number} actions" title="Page actions">&#8943;</button><div class="page-menu" role="menu" hidden><button class="open-page" type="button" role="menuitem">Open page</button><button class="move-page" type="button" role="menuitem">Move to another note</button></div></div>
 </article>"""
         )
     return "\n".join(tiles)
@@ -141,12 +202,12 @@ def _render_badges(
         badges.append('<span class="badge">Star</span>')
     if heading_count:
         badges.append('<span class="badge">Heading</span>')
-    if textbox_count:
-        badges.append('<span class="badge" data-badge="text">Text</span>')
     if keyword_count:
         badges.append('<span class="badge">Keyword</span>')
     if link_count:
         badges.append('<span class="badge">Link</span>')
+    if textbox_count:
+        badges.append('<span class="badge" data-badge="text">Text</span>')
     return "".join(badges)
 
 
@@ -158,6 +219,14 @@ def _render_page_dialog() -> str:
         '<div class="page-header">'
         '<h2 id="page-dialog-title">Page</h2>'
         '<div class="page-actions">'
+        '<div class="page-pager">'
+        '<button id="page-prev" type="button" aria-label="Previous page" title="Previous page">&#8249;</button>'
+        '<button id="page-next" type="button" aria-label="Next page" title="Next page">&#8250;</button>'
+        "</div>"
+        '<div class="page-zoom">'
+        '<button id="page-zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&#8722;</button>'
+        '<button id="page-zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>'
+        "</div>"
         '<button id="add-text-box" type="button" aria-pressed="false">Add text box</button>'
         '<button class="page-close" type="button" aria-label="Close page">Close</button>'
         "</div>"
@@ -240,110 +309,182 @@ def _format_update_time(value: float) -> str:
 
 
 _CSS = """
-:root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+:root {
+  color-scheme: light dark;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #eef1f5;
+  --ink: #11161c;
+  --ink-2: #46515c;
+  --ink-3: #67717c;
+  --line: #e4e8ec;
+  --line-2: #cdd4db;
+  --accent: #2f6feb;
+  --accent-ink: #ffffff;
+  --accent-soft: #e9f0fe;
+  --paper: #ffffff;
+  --r: 10px;
+  --r-sm: 6px;
+  --shadow: 0 1px 2px rgba(17, 22, 28, .06), 0 10px 26px rgba(17, 22, 28, .10);
+  --shadow-lg: 0 18px 48px rgba(17, 22, 28, .26);
+  --bar: rgba(17, 22, 28, .55);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1317;
+    --surface: #171c22;
+    --surface-2: #1e252d;
+    --ink: #e7edf3;
+    --ink-2: #a8b3be;
+    --ink-3: #7c8792;
+    --line: #242c34;
+    --line-2: #38424c;
+    --accent: #7aa2ff;
+    --accent-ink: #0a1020;
+    --accent-soft: #1b2a46;
+    --paper: #f4f5f6;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 10px 26px rgba(0, 0, 0, .45);
+    --shadow-lg: 0 18px 48px rgba(0, 0, 0, .6);
+    --bar: rgba(5, 8, 11, .62);
+  }
+}
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; color: #1f2933; background: #f6f7f8; font-size: 14px; }
-.drawer { position: fixed; top: 0; bottom: 0; z-index: 70; width: min(300px, 86vw); background: #ffffff; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 14px; overflow: auto; transition: transform .18s ease, visibility 0s linear .18s; }
-.drawer-left { left: 0; border-right: 1px solid #d6d9dd; box-shadow: 6px 0 18px rgba(31, 41, 51, .12); transform: translateX(-105%); visibility: hidden; }
-.drawer-right { right: 0; border-left: 1px solid #d6d9dd; box-shadow: -6px 0 18px rgba(31, 41, 51, .12); transform: translateX(105%); visibility: hidden; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; color: var(--ink); background: var(--bg); font-size: 14px; }
+button { border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); min-height: 34px; padding: 0 11px; border-radius: var(--r-sm); font: inherit; cursor: pointer; }
+button:hover:not(:disabled) { background: var(--surface-2); }
+button:disabled { color: var(--ink-3); background: var(--surface-2); }
+
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.primary:hover:not(:disabled) { background: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2 { margin: 0; font-weight: 600; letter-spacing: -.01em; }
+h1 { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+h2 { font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
+.drawer { position: fixed; top: 0; bottom: 0; z-index: 70; width: min(300px, 86vw); background: var(--surface); padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 12px; overflow: auto; transition: transform .18s ease, visibility 0s linear .18s; }
+.drawer-left { left: 0; border-right: 1px solid var(--line); box-shadow: var(--shadow); transform: translateX(-105%); visibility: hidden; }
+.drawer-right { right: 0; border-left: 1px solid var(--line); box-shadow: var(--shadow); transform: translateX(105%); visibility: hidden; }
 .drawer.open { transform: translateX(0); visibility: visible; transition: transform .18s ease, visibility 0s; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .drawer-head h2 { margin-bottom: 0; }
 .drawer-close { min-height: 30px; padding: 0 9px; font-size: 12px; }
 .drawer-toggle { white-space: nowrap; }
-h1, h2 { margin: 0; font-weight: 650; letter-spacing: 0; }
-h1 { font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-h2 { font-size: 12px; text-transform: uppercase; color: #69717c; margin-bottom: 10px; }
-.notebook-list { display: flex; flex-direction: column; gap: 8px; }
-.heading-nav { display: flex; flex-direction: column; gap: 2px; margin: 12px 0 14px; padding-bottom: 10px; border-bottom: 1px solid #e3e6ea; }
-.heading-link { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 30px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; }
-.heading-link:hover, .heading-link:focus-visible { background: #eef1f4; }
+.drawer-toggle[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.notebook-filter { width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; }
+.notebook-list { display: flex; flex-direction: column; gap: 2px; }
+.notebook { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink); text-decoration: none; padding: 8px; border-radius: var(--r-sm); white-space: nowrap; }
+.notebook:hover { background: var(--surface-2); }
+.notebook.active { background: var(--accent-soft); color: var(--accent); }
+.notebook.drop-hover { outline: 2px solid var(--accent); outline-offset: -2px; }
+.notebook-name { overflow: hidden; text-overflow: ellipsis; }
+.notebook-meta { color: var(--ink-3); font-size: 12px; flex: none; }
+.notebook-empty { padding: 8px; color: var(--ink-3); }
+.heading-nav { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+.heading-link { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; min-height: 30px; padding: 6px 8px; border: 0; border-radius: var(--r-sm); background: none; text-align: left; }
+.heading-link:hover { background: var(--surface-2); }
 .heading-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.heading-page { color: #69717c; font-size: 12px; white-space: nowrap; }
-.heading-empty { margin: 0; color: #69717c; font-size: 14px; }
-.page-dialog { position: fixed; inset: 0; z-index: 80; background: rgba(31, 41, 51, .55); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.heading-page { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.heading-empty { margin: 0; color: var(--ink-3); }
+.page-dialog { position: fixed; inset: 0; z-index: 80; background: var(--bar); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .page-dialog[hidden] { display: none; }
-.page-panel { background: #ffffff; border-radius: 10px; box-shadow: 0 12px 40px rgba(15, 23, 42, .28); display: flex; flex-direction: column; max-height: 94vh; max-width: 94vw; overflow: hidden; }
-.page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid #d6d9dd; }
-.page-header h2 { margin: 0; font-size: 12px; text-transform: uppercase; color: #69717c; }
-.page-actions { display: flex; align-items: center; gap: 8px; }
-.page-stage { overflow: auto; padding: 16px; background: #e9edf1; }
-.page-canvas { position: relative; margin: 0 auto; width: fit-content; line-height: 0; }
-.page-canvas.placing { cursor: crosshair; outline: 2px dashed #2f6feb; outline-offset: 4px; }
-.page-canvas img { display: block; width: 100%; height: auto; user-select: none; }
+.page-panel { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; max-height: 94vh; max-width: 94vw; overflow: hidden; }
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); }
+.page-header h2 { margin: 0; font-size: 14px; color: var(--ink); }
+.page-actions { display: flex; align-items: center; gap: 6px; }
+.page-actions button { min-width: 32px; padding: 0 8px; }
+.page-pager { display: flex; align-items: center; gap: 2px; }
+.page-zoom { display: flex; align-items: center; gap: 2px; }
+.page-stage { overflow: auto; padding: 16px; background: var(--surface-2); }
+.page-canvas { position: relative; margin: 0 auto; width: fit-content; line-height: 0; border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.page-canvas.placing { cursor: crosshair; outline: 2px dashed var(--accent); outline-offset: 4px; }
+.page-canvas img { display: block; width: 100%; height: auto; user-select: none; background: var(--paper); }
 .textbox-layer { position: absolute; inset: 0; line-height: 1.25; }
 .textbox-wrap { position: absolute; line-height: 1.25; }
-.textbox { min-height: 1.2em; padding: 2px 4px; border-radius: 3px; outline: 1px dashed #9db7cf; outline-offset: 2px; background: rgba(255, 255, 255, .82); color: #111827; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
-.textbox:focus { outline: 2px solid #2f6feb; background: #ffffff; }
-.textbox-remove { position: absolute; top: -12px; right: -12px; display: none; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; }
-.textbox-grip { position: absolute; top: -12px; left: -14px; display: none; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; cursor: grab; }
+.textbox { min-height: 1.2em; padding: 2px 4px; border-radius: 4px; background: rgba(47, 111, 235, .08); box-shadow: inset 0 0 0 1px rgba(47, 111, 235, .3); color: #111827; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.textbox:focus { background: rgba(255, 255, 255, .96); box-shadow: inset 0 0 0 2px rgba(47, 111, 235, .6); outline: none; }
+.textbox-remove { position: absolute; top: -12px; right: -12px; display: none; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; background: #ffffff; color: #111827; border-color: #9aa6b2; }
+.textbox-grip { position: absolute; top: -12px; left: -14px; display: none; width: 24px; height: 24px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; cursor: grab; background: #ffffff; color: #111827; border-color: #9aa6b2; }
 .textbox-grip:active { cursor: grabbing; }
 .textbox-wrap:hover .textbox-remove, .textbox-wrap:focus-within .textbox-remove { display: block; }
 .textbox-wrap:hover .textbox-grip, .textbox-wrap:focus-within .textbox-grip { display: block; }
 .page-tile.heading-target { animation: heading-target 1.6s ease-out; }
-@keyframes heading-target { 0% { box-shadow: 0 0 0 3px #2f6feb; } 100% { box-shadow: 0 0 0 3px rgba(47, 111, 235, 0); } }
-.notebook { color: #26313d; text-decoration: none; padding: 7px 8px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notebook.active { background: #e8edf2; }
-.notebook.drop-hover { outline: 2px solid #6b8fab; outline-offset: 2px; background: #eef5f8; }
-label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+@keyframes heading-target { 0% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
 .workspace { min-width: 0; display: flex; flex-direction: column; }
-.toolbar { height: 64px; border-bottom: 1px solid #d6d9dd; background: #ffffff; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 18px; }
+.toolbar { height: 60px; border-bottom: 1px solid var(--line); background: var(--surface); display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 18px; }
 .toolbar-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.toolbar-actions { display: flex; align-items: center; gap: 10px; }
-button { border: 1px solid #b8c0c9; background: #ffffff; color: #1f2933; min-height: 34px; padding: 0 11px; border-radius: 6px; font: inherit; }
-button:disabled { color: #8b949e; background: #f0f2f4; }
-.zoom { min-width: 190px; }
-.zoom input { min-height: 24px; }
-.status { min-height: 28px; padding: 6px 18px 0; font-size: 14px; color: #43505c; }
-.status.error { color: #9f2d20; }
-.status.success { color: #266947; }
-.page-grid { --tile-width: 220px; padding: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile-width), 1fr)); gap: 14px; align-items: start; overflow: auto; }
-.page-tile { position: relative; background: #ffffff; border: 1px solid #d6d9dd; border-radius: 8px; min-width: 0; overflow: visible; cursor: grab; }
+.toolbar-actions { display: flex; align-items: center; gap: 8px; }
+.density { display: inline-flex; border: 1px solid var(--line-2); border-radius: var(--r-sm); overflow: hidden; }
+.density button { border: 0; border-radius: 0; min-width: 36px; min-height: 32px; padding: 0 10px; background: transparent; }
+.density button + button { border-left: 1px solid var(--line); }
+.density button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.status { min-height: 24px; padding: 6px 18px 0; font-size: 14px; color: var(--ink-3); }
+.status.error { color: #b8453a; }
+.status.success { color: #2a7a55; }
+.page-grid { --tile-width: 220px; position: relative; padding: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile-width), 1fr)); gap: 18px 14px; align-items: start; overflow: auto; }
+.page-tile { position: relative; min-width: 0; overflow: visible; cursor: grab; }
 .page-tile:active { cursor: grabbing; }
-.page-tile.dragging { opacity: .55; border-color: #6b8fab; }
-.page-meta { height: 34px; padding: 0 9px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #e2e5e8; font-size: 14px; white-space: nowrap; background: #ffffff; border-radius: 8px 8px 0 0; touch-action: none; }
-.page-menu-button { margin-left: auto; min-width: 28px; min-height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; color: #43505c; cursor: pointer; }
-.page-menu { position: absolute; top: 34px; right: 8px; z-index: 20; min-width: 180px; padding: 4px; display: flex; flex-direction: column; border: 1px solid #b8c0c9; border-radius: 8px; background: #ffffff; box-shadow: 0 10px 26px rgba(31, 41, 51, .18); }
+.page-tile.dragging { opacity: .4; }
+.page-frame { position: relative; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--paper); overflow: hidden; box-shadow: 0 1px 2px rgba(17, 22, 28, .05); transition: box-shadow .15s ease, transform .15s ease; }
+.page-tile:hover .page-frame, .page-tile:focus-within .page-frame { box-shadow: var(--shadow); transform: translateY(-1px); }
+.page-frame img { display: block; width: 100%; aspect-ratio: 1404 / 1872; object-fit: contain; opacity: 0; transition: opacity .2s ease; }
+.page-frame img.loaded { opacity: 1; }
+.page-meta { display: flex; align-items: center; gap: 6px; padding: 6px 2px 0; font-size: 12px; color: var(--ink-3); white-space: nowrap; touch-action: none; }
+.page-number { color: var(--ink-2); }
+.page-badges { display: inline-flex; gap: 6px; flex: 1; min-width: 0; overflow: hidden; }
+.page-menu-button { margin-left: auto; min-width: 28px; min-height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; color: var(--ink-2); }
+.page-menu { position: absolute; top: calc(100% - 2px); right: 0; z-index: 20; min-width: 190px; padding: 4px; display: flex; flex-direction: column; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow); }
 .page-menu[hidden] { display: none; }
-.page-menu button { border: 0; border-radius: 6px; min-height: 34px; padding: 6px 10px; text-align: left; background: transparent; }
-.page-menu button:hover, .page-menu button:focus-visible { background: #eef1f4; }
-.badge { border: 1px solid #bac4cc; border-radius: 999px; padding: 2px 6px; font-size: 12px; color: #43505c; }
-.move-dialog { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(31, 41, 51, .28); }
+.page-menu button { border: 0; border-radius: var(--r-sm); min-height: 34px; padding: 6px 10px; text-align: left; background: transparent; }
+.page-menu button:hover { background: var(--surface-2); }
+.badge { font-size: 12px; color: var(--ink-3); }
+.page-skeleton { aspect-ratio: 1404 / 1872; border-radius: var(--r-sm); background: linear-gradient(100deg, var(--surface-2) 30%, var(--line) 50%, var(--surface-2) 70%); background-size: 300% 100%; animation: skeleton 1.2s ease-in-out infinite; }
+@keyframes skeleton { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.grid-error { grid-column: 1 / -1; color: var(--ink-3); }
+.drop-line { position: absolute; width: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; }
+.drop-line[hidden] { display: none; }
+.order-bar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 65; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: var(--shadow); }
+.order-bar[hidden] { display: none; }
+.order-bar-text { font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.toast { position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%); z-index: 90; padding: 8px 14px; border-radius: 999px; background: var(--ink); color: var(--bg); font-size: 14px; box-shadow: var(--shadow); }
+.toast[hidden] { display: none; }
+.move-dialog { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bar); }
 .move-dialog[hidden] { display: none; }
-.move-panel { width: min(420px, 100%); max-height: min(620px, calc(100vh - 48px)); display: flex; flex-direction: column; border: 1px solid #b8c0c9; border-radius: 8px; background: #ffffff; box-shadow: 0 18px 40px rgba(31, 41, 51, .22); overflow: hidden; }
-.move-header { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px 0 14px; border-bottom: 1px solid #e2e5e8; }
-.move-header h2 { margin: 0; text-transform: none; color: #1f2933; font-size: 20px; }
+.move-panel { width: min(420px, 100%); max-height: min(620px, calc(100vh - 48px)); display: flex; flex-direction: column; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-lg); overflow: hidden; }
+.move-header { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px 0 14px; border-bottom: 1px solid var(--line); }
+.move-header h2 { margin: 0; color: var(--ink); font-size: 20px; }
 .move-close { min-height: 30px; padding: 0 9px; }
-.move-search { margin: 12px 12px 8px; min-height: 36px; border: 1px solid #b8c0c9; border-radius: 6px; padding: 0 10px; font: inherit; }
-.move-list-heading { padding: 0 16px 7px; color: #69717c; font-size: 12px; text-transform: uppercase; }
+.move-search { margin: 12px; min-height: 36px; border: 1px solid var(--line-2); border-radius: var(--r-sm); padding: 0 10px; font: inherit; background: var(--surface); color: var(--ink); }
+.move-list-heading { padding: 0 16px 7px; color: var(--ink-3); font-size: 12px; }
 .move-target-list { overflow: auto; padding: 0 8px 8px; }
-.move-target-list button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; border: 0; border-radius: 4px; min-height: 48px; padding: 6px 8px; background: transparent; }
-.move-target-list button:hover { background: #eef5f8; }
-.move-target-name { color: #1f2933; font-size: 14px; }
-.move-target-meta { color: #69717c; font-size: 12px; }
-.move-empty { padding: 12px 8px; color: #69717c; font-size: 14px; }
-.page-tile img { display: block; width: 100%; aspect-ratio: 1404 / 1872; object-fit: contain; background: #f9fafb; border-radius: 0 0 8px 8px; }
+.move-target-list button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; border: 0; border-radius: var(--r-sm); min-height: 48px; padding: 6px 8px; background: transparent; }
+.move-target-list button:hover { background: var(--surface-2); }
+.move-target-name { color: var(--ink); font-size: 14px; }
+.move-target-meta { color: var(--ink-3); font-size: 12px; }
+.move-empty { padding: 12px 8px; color: var(--ink-3); }
 @media (max-width: 760px) {
-  .toolbar { height: auto; min-height: 64px; align-items: flex-start; flex-direction: column; padding: 12px; }
+  .toolbar { height: auto; min-height: 60px; align-items: flex-start; flex-direction: column; padding: 12px; }
   .toolbar-actions { flex-wrap: wrap; }
 }
 @media (pointer: coarse) {
-  button, .drawer-close, .heading-link, .notebook { min-height: 44px; }
-  .notebook { display: flex; align-items: center; }
-  .page-menu-button, .textbox-grip, .textbox-remove { min-width: 44px; min-height: 44px; }
-  .page-meta { height: auto; min-height: 44px; }
-  .page-menu { top: 44px; }
-  .zoom input { min-height: 44px; }
+  button, .drawer-close, .heading-link, .notebook, .density button { min-height: 44px; }
+  .page-menu-button, .textbox-grip, .textbox-remove, .density button { min-width: 44px; min-height: 44px; }
+  .page-meta { min-height: 44px; }
 }
 """
 
 
 _JS = """
 const grid = document.querySelector('.page-grid');
-const zoom = document.querySelector('.zoom input');
 const refreshNote = document.querySelector('#refresh-note');
 const undoOrder = document.querySelector('#undo-order');
 const applyOrder = document.querySelector('#apply-order');
+const orderBar = document.querySelector('#order-bar');
+const orderBarText = document.querySelector('#order-bar-text');
+const toastEl = document.querySelector('#toast');
+const densityButtons = [...document.querySelectorAll('[data-density]')];
+const DENSITY_WIDTHS = { s: 170, m: 220, l: 320 };
+const DENSITY_KEY = 'organizer.density';
 const statusEl = document.querySelector('#organizer-status');
 let originalOrder = currentOrder();
 let draggedTile = null;
@@ -393,9 +534,81 @@ function maybeOpenNotebooksDrawer(clientX) {
   }
 }
 
-zoom?.addEventListener('input', () => {
-  grid?.style.setProperty('--tile-width', `${zoom.value}px`);
+function applyDensity(step) {
+  if (!grid) return;
+  const width = DENSITY_WIDTHS[step] || DENSITY_WIDTHS.m;
+  grid.style.setProperty('--tile-width', width + 'px');
+  densityButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.density === step)));
+  try {
+    window.localStorage.setItem(DENSITY_KEY, step);
+  } catch (error) {
+    /* storage unavailable: the choice holds for this page only */
+  }
+}
+
+densityButtons.forEach((button) => button.addEventListener('click', () => applyDensity(button.dataset.density)));
+
+try {
+  const savedDensity = window.localStorage.getItem(DENSITY_KEY);
+  if (savedDensity && DENSITY_WIDTHS[savedDensity]) applyDensity(savedDensity);
+} catch (error) {
+  /* storage unavailable */
+}
+
+document.querySelectorAll('.page-skeleton').forEach((node) => node.remove());
+document.querySelectorAll('.page-tile img').forEach((img) => {
+  const reveal = () => img.classList.add('loaded');
+  if (img.complete) reveal();
+  else {
+    img.addEventListener('load', reveal, { once: true });
+    img.addEventListener('error', reveal, { once: true });
+  }
 });
+
+const dropLine = document.createElement('div');
+dropLine.className = 'drop-line';
+dropLine.hidden = true;
+grid?.appendChild(dropLine);
+
+function showDropLine() {
+  if (!grid || !draggedTile || !dropLine) return;
+  const rect = draggedTile.getBoundingClientRect();
+  const gridRect = grid.getBoundingClientRect();
+  dropLine.hidden = false;
+  dropLine.style.left = rect.left - gridRect.left + grid.scrollLeft - 8 + 'px';
+  dropLine.style.top = rect.top - gridRect.top + grid.scrollTop + 'px';
+  dropLine.style.height = rect.height + 'px';
+}
+
+const notebookFilter = document.querySelector('#notebook-filter');
+
+function filterNotebooks() {
+  if (!notebookFilter) return;
+  const query = notebookFilter.value.trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll('.notebook').forEach((link) => {
+    const name = (link.dataset.notebookName || '').toLowerCase();
+    const visible = !query || name.includes(query);
+    link.hidden = !visible;
+    if (visible) shown += 1;
+  });
+  const empty = document.querySelector('.notebook-empty');
+  if (empty) empty.hidden = shown !== 0;
+}
+
+notebookFilter?.addEventListener('input', filterNotebooks);
+
+let toastTimer = null;
+
+function showToast(message) {
+  if (!toastEl) return;
+  toastEl.textContent = message;
+  toastEl.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.hidden = true;
+  }, 1800);
+}
 
 function currentOrder() {
   return [...document.querySelectorAll('.page-tile')].map((tile) => tile.dataset.pageId);
@@ -419,10 +632,20 @@ function isDirty() {
   return currentOrder().join('\\u0000') !== originalOrder.join('\\u0000');
 }
 
+function movedPageCount() {
+  const now = currentOrder();
+  return now.filter((pageId, index) => originalOrder[index] !== pageId).length;
+}
+
 function updateOrderButtons() {
   const dirty = isDirty();
   if (undoOrder) undoOrder.disabled = !dirty;
   if (applyOrder) applyOrder.disabled = !dirty || movingPage;
+  if (orderBar) orderBar.hidden = !dirty;
+  if (orderBarText) {
+    const moved = movedPageCount();
+    orderBarText.textContent = dirty ? `Reorder — ${moved} page${moved === 1 ? '' : 's'} moved` : '';
+  }
 }
 
 function refreshNotebook() {
@@ -478,6 +701,7 @@ function moveDraggedTile(clientX, clientY) {
   grid.insertBefore(draggedTile, tiles[insertIndex] || null);
   renumberTiles();
   updateOrderButtons();
+  showDropLine();
 }
 
 function startDrag(tile) {
@@ -494,6 +718,7 @@ function clearDrag() {
   dragSlots = [];
   updatePointerDropTarget(null);
   setDrawer(notebooksDrawer, false);
+  if (dropLine) dropLine.hidden = true;
 }
 
 function restoreOriginalOrder() {
@@ -847,6 +1072,11 @@ document.addEventListener('keydown', (event) => {
     closePageMenus();
     return;
   }
+  if (pageDialog && !pageDialog.hidden && !event.target.isContentEditable && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    event.preventDefault();
+    stepPage(event.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
   if (event.key !== 'Tab') return;
   const surface = openSurface();
   if (surface) keepFocusIn(event, surface);
@@ -897,6 +1127,7 @@ let activePage = null;
 let activeTextBoxes = [];
 let placingTextBox = false;
 let pageOpener = null;
+let pageZoom = 1;
 const textBoxSaveTimers = new Map();
 
 function pageScale() {
@@ -916,7 +1147,7 @@ function pageFitWidth() {
   const maxHeight = window.innerHeight * 0.94 - headerHeight - PAGE_STAGE_PADDING;
   const fit = Math.min(maxWidth / activePage.width, maxHeight / activePage.height);
   const floor = window.innerWidth < PAGE_NARROW_WIDTH ? PAGE_MIN_SCALE : 0;
-  const scale = Math.min(PAGE_MAX_SCALE, Math.max(fit, floor));
+  const scale = Math.min(PAGE_MAX_SCALE, Math.max(fit, floor)) * pageZoom;
   return Math.round(activePage.width * scale);
 }
 
@@ -925,6 +1156,20 @@ function fitPageToStage() {
   const fitWidth = pageFitWidth();
   if (fitWidth) pageCanvas.style.width = fitWidth + 'px';
   scaleTextBoxes();
+}
+
+function stepPageZoom(factor) {
+  if (!activePage) return;
+  pageZoom = Math.max(0.5, Math.min(2.5, pageZoom * factor));
+  fitPageToStage();
+}
+
+function stepPage(delta) {
+  if (!activePage) return;
+  const tiles = orderedTiles();
+  const index = tiles.findIndex((tile) => tile.dataset.pageId === activePage.pageId);
+  const next = tiles[index + delta];
+  if (next) openPageView(next);
 }
 
 function positionTextBox(box) {
@@ -1012,17 +1257,16 @@ function pageTileFor(pageId) {
 }
 
 function updateTileTextBadge(pageId) {
-  const meta = pageTileFor(pageId)?.querySelector('.page-meta');
-  const menuButton = meta?.querySelector('.page-menu-button');
-  if (!meta || !menuButton) return;
+  const badges = pageTileFor(pageId)?.querySelector('.page-badges');
+  if (!badges) return;
   const hasBoxes = activeTextBoxes.some((box) => box.page_id === pageId && String(box.text || '').trim());
-  const badge = meta.querySelector('[data-badge="text"]');
+  const badge = badges.querySelector('[data-badge="text"]');
   if (hasBoxes && !badge) {
     const next = document.createElement('span');
     next.className = 'badge';
     next.dataset.badge = 'text';
     next.textContent = 'Text';
-    meta.insertBefore(next, menuButton);
+    badges.appendChild(next);
   } else if (!hasBoxes && badge) {
     badge.remove();
   }
@@ -1061,8 +1305,10 @@ async function saveTextBox(box) {
     setStatus('Could not save the text box', 'error');
     return;
   }
+  const firstSave = !box.saved;
   box.saved = true;
   updateTileTextBadge(box.page_id);
+  if (firstSave) showToast('Text box saved');
 }
 
 async function deleteTextBox(box) {
@@ -1077,10 +1323,19 @@ async function deleteTextBox(box) {
   const wrap = textboxLayer?.querySelector('[data-box-id="' + box.id + '"]');
   if (wrap) wrap.remove();
   updateTileTextBadge(box.page_id);
+  showToast('Text box deleted');
+}
+
+function flushTextBoxSaves() {
+  activeTextBoxes.forEach((box) => {
+    if (textBoxSaveTimers.has(box.id)) saveTextBox(box);
+  });
 }
 
 async function openPageView(tile) {
   if (!pageDialog || !pageCanvas || !pageCanvasImage || !textboxLayer || !grid) return;
+  const wasOpen = !pageDialog.hidden;
+  if (wasOpen) flushTextBoxSaves();
   const notebookName = grid.dataset.notebook || '';
   const pageId = tile.dataset.pageId || '';
   const width = Number(tile.dataset.pageWidth) || 1404;
@@ -1094,10 +1349,10 @@ async function openPageView(tile) {
   if (pageDialogTitle) pageDialogTitle.textContent = tile.querySelector('.page-number')?.textContent || 'Page';
   const revision = grid.dataset.revision || '';
   pageCanvasImage.src = '/api/notebooks/' + encodeURIComponent(notebookName) + '/pages/' + encodeURIComponent(pageId) + '/image?scale=0.75&revision=' + encodeURIComponent(revision);
-  pageOpener = visibleOpener(tile);
+  if (!wasOpen) pageOpener = visibleOpener(tile);
   pageDialog.hidden = false;
   fitPageToStage();
-  addTextBoxButton?.focus();
+  if (!wasOpen) addTextBoxButton?.focus();
   try {
     const response = await fetch('/api/notebooks/' + encodeURIComponent(notebookName) + '/textboxes');
     if (!response.ok) return;
@@ -1111,12 +1366,11 @@ async function openPageView(tile) {
 
 function closePageView() {
   if (!pageDialog || pageDialog.hidden) return;
-  activeTextBoxes.forEach((box) => {
-    if (textBoxSaveTimers.has(box.id)) saveTextBox(box);
-  });
+  flushTextBoxSaves();
   pageDialog.hidden = true;
   activePage = null;
   activeTextBoxes = [];
+  pageZoom = 1;
   if (textboxLayer) textboxLayer.innerHTML = '';
   if (pageOpener && pageOpener.isConnected) pageOpener.focus();
   pageOpener = null;
@@ -1159,5 +1413,9 @@ pageCanvas?.addEventListener('click', (event) => {
 
 addTextBoxButton?.addEventListener('click', startTextBoxPlacement);
 document.querySelector('.page-close')?.addEventListener('click', closePageView);
+document.querySelector('#page-prev')?.addEventListener('click', () => stepPage(-1));
+document.querySelector('#page-next')?.addEventListener('click', () => stepPage(1));
+document.querySelector('#page-zoom-out')?.addEventListener('click', () => stepPageZoom(1 / 1.25));
+document.querySelector('#page-zoom-in')?.addEventListener('click', () => stepPageZoom(1.25));
 window.addEventListener('resize', fitPageToStage);
 """

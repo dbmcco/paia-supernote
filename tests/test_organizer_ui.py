@@ -52,7 +52,7 @@ def _snapshot_payload() -> dict:
     }
 
 
-def test_render_index_includes_page_grid_and_zoom() -> None:
+def test_render_index_includes_page_grid_and_density_steps() -> None:
     organizer_ui = _ui_module()
 
     html = organizer_ui.render_index(
@@ -61,8 +61,10 @@ def test_render_index_includes_page_grid_and_zoom() -> None:
     )
 
     assert '<main class="page-grid"' in html
-    assert 'type="range"' in html
-    assert 'data-filter' not in html
+    assert 'type="range"' not in html
+    for step in ("s", "m", "l"):
+        assert f'data-density="{step}"' in html
+    assert 'aria-label="Tile size"' in html
     assert 'type="checkbox"' not in html
     assert html.count('class="page-tile"') == 2
 
@@ -499,3 +501,123 @@ def test_render_index_arms_the_add_text_box_button_visibly() -> None:
     assert 'id="add-text-box" type="button" aria-pressed="false"' in html
     assert "addTextBoxButton?.setAttribute('aria-pressed', 'true')" in html
     assert "Click the page where the text box goes." in html
+
+
+def test_render_index_has_tokens_and_a_dark_scheme() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert "@media (prefers-color-scheme: dark)" in html
+    assert "--accent:" in html
+    assert "color-scheme: light dark" in html
+    assert ":focus-visible" in html
+    assert "text-transform: uppercase" not in html
+
+
+def test_render_index_shows_the_reorder_bar_only_when_dirty() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert 'id="order-bar"' in html
+    assert 'id="order-bar-text"' in html
+    assert 'id="undo-order"' in html
+    assert 'id="apply-order"' in html
+    assert "orderBar.hidden = !dirty" in html
+    assert "Reorder —" in html
+    toolbar = html.split('<div class="toolbar-actions">')[1].split("</header>")[0]
+    assert 'id="undo-order"' not in toolbar
+    assert 'id="apply-order"' not in toolbar
+
+
+def test_render_index_flattens_the_tile_with_the_meta_under_the_page() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    tile = html.split('<article class="page-tile"')[1].split("</article>")[0]
+    assert tile.index('class="page-frame"') < tile.index('class="page-meta"')
+    assert 'class="page-badges"' in tile
+    assert "page-menu-button" in tile
+
+
+def test_render_index_density_is_remembered_and_images_fade_in() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert "ACM" not in html
+    assert "organizer.density" in html
+    assert "localStorage" in html
+    assert "applyDensity" in html
+    assert "img.classList.add('loaded')" in html
+    assert ".page-frame img.loaded" in html
+
+
+def test_render_index_hides_the_artifact_notes_and_filters_the_list() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(
+        notebooks=[{"name": "LFW", "update_time": 30}, {"name": "Quick Note"}],
+        snapshot=_snapshot_payload(),
+    )
+
+    assert 'id="notebook-filter"' in html
+    assert "function filterNotebooks" in html
+    assert 'class="notebook-name"' in html
+    assert 'title="Quick Note"' in html
+    assert 'class="notebook-empty"' in html
+    assert "[hidden] { display: none !important; }" in html
+
+
+def test_render_index_streams_a_skeleton_before_the_tiles() -> None:
+    organizer_ui = _ui_module()
+
+    snapshot = _snapshot_payload()
+    head = organizer_ui.render_head(
+        notebooks=[{"name": "LFW"}],
+        notebook_name="LFW",
+        heading_html=organizer_ui._render_heading_nav(snapshot),
+    )
+    tiles = organizer_ui.render_tiles(
+        notebook_name="LFW", snapshot=snapshot, notebooks=[{"name": "LFW"}]
+    )
+    tail = organizer_ui.render_tail(
+        notebooks=[{"name": "LFW"}], notebook_name="LFW", revision="rev-1", snapshot=snapshot
+    )
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=snapshot)
+
+    assert html == head + tiles + tail
+    assert head.count('class="page-skeleton"') == 8
+    assert '<article class="page-tile"' not in head
+    assert html.count("page-skeleton") >= 9
+    assert "headingNav.innerHTML" in tail
+    assert 'dataset.revision = "rev-1"' in tail
+    assert "classList.add('loaded')" in tail
+
+
+def test_render_index_page_view_pages_and_zooms() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    for control in ("page-prev", "page-next", "page-zoom-in", "page-zoom-out"):
+        assert f'id="{control}"' in html
+    assert "function stepPage" in html
+    assert "function stepPageZoom" in html
+    assert "ArrowLeft" in html
+    assert "pageZoom = Math.max(0.5" in html
+
+
+def test_render_index_saves_show_a_toast_and_drag_shows_a_line() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert 'id="toast"' in html
+    assert "function showToast" in html
+    assert "Text box saved" in html
+    assert "Text box deleted" in html
+    assert "function showDropLine" in html
+    assert "drop-line" in html

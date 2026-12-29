@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from paia_supernote.organizer_ui import render_index
+from paia_supernote.organizer_ui import render_head, render_index, render_tail, render_tiles
 
 
 def make_organizer_handler(
@@ -171,22 +171,51 @@ def make_organizer_handler(
             self.send_error(HTTPStatus.NOT_FOUND)
 
         def _send_organizer(self, query: dict[str, list[str]]) -> None:
+            """Stream the shell first, so a cold notebook shows a skeleton while it loads.
+
+            No Content-Length: the response ends when the connection closes, and
+            the head is flushed before the cloud download starts.
+            """
             notebooks = self._run_async(self.organizer_api.list_notebooks())
             selected = _first(query.get("notebook"))
             if selected is None and notebooks:
                 selected = str(notebooks[0].get("name") or "")
-            snapshot = (
-                self._run_async(self.organizer_api.get_snapshot(selected))
-                if selected
-                else _empty_snapshot()
-            )
-            html = render_index(notebooks=notebooks, snapshot=snapshot)
-            body = html.encode("utf-8")
+            name = selected or ""
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self._write_chunk(render_head(notebooks=notebooks, notebook_name=name))
+                try:
+                    snapshot = (
+                        self._run_async(self.organizer_api.get_snapshot(selected))
+                        if selected
+                        else _empty_snapshot()
+                    )
+                except Exception:
+                    self._write_chunk(
+                        '<p class="grid-error">Could not load this notebook. Refresh to try again.</p>'
+                    )
+                    self._write_chunk(render_tail(notebooks=notebooks, notebook_name=name, revision=""))
+                    return
+                self._write_chunk(
+                    render_tiles(notebook_name=name, snapshot=snapshot, notebooks=notebooks)
+                )
+                self._write_chunk(
+                    render_tail(
+                        notebooks=notebooks,
+                        notebook_name=name,
+                        revision=str(snapshot.get("revision") or ""),
+                        snapshot=snapshot,
+                    )
+                )
+            except (BrokenPipeError, ConnectionResetError):
+                return
+
+        def _write_chunk(self, text: str) -> None:
+            self.wfile.write(text.encode("utf-8"))
+            self.wfile.flush()
 
         def _run_async(self, awaitable: Any) -> Any:
             return self.organizer_async_runner(awaitable)
