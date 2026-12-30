@@ -234,7 +234,11 @@ def make_organizer_handler(
                 reason = result.get("reason")
                 if reason == "stale_revision":
                     status = HTTPStatus.CONFLICT
-                elif reason in {"invalid_page_order", "unsupported_link_metadata"}:
+                elif reason in {
+                    "invalid_page_order",
+                    "unsupported_link_metadata",
+                    "unsupported_file_format",
+                }:
                     status = HTTPStatus.UNPROCESSABLE_ENTITY
             self._send_json(result, status=status)
 
@@ -244,7 +248,11 @@ def make_organizer_handler(
                 reason = result.get("reason")
                 if reason == "stale_revision":
                     status = HTTPStatus.CONFLICT
-                elif reason in {"same_notebook", "unknown_page_id"}:
+                elif reason in {
+                    "same_notebook",
+                    "unknown_page_id",
+                    "unsupported_file_format",
+                }:
                     status = HTTPStatus.UNPROCESSABLE_ENTITY
                 elif reason == "partial_move_target_uploaded_source_failed":
                     status = HTTPStatus.INTERNAL_SERVER_ERROR

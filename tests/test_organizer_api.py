@@ -515,6 +515,74 @@ async def test_move_page_to_notebook_uploads_target_then_source(
 
 
 @pytest.mark.asyncio
+async def test_move_page_to_notebook_refuses_an_old_file_format(
+    tmp_path,
+    monkeypatch: [REDACTED],
+) -> None:
+    organizer_api = _api_module()
+    uploader = _FakeUploader()
+    uploader.download_payloads = {
+        "LFW.note": b"source-bytes",
+        "Quick.note": b"target-bytes",
+    }
+    api = _move_api(tmp_path, uploader)
+
+    def _old_format(*_args, **_kwargs):
+        raise ValueError(
+            "Only latest file format version is supported "
+            "(SN_FILE_VER_20230015 != SN_FILE_VER_20260016)"
+        )
+
+    monkeypatch.setattr(organizer_api.note_page_ops, "copy_pages_to_end", _old_format)
+
+    result = await api.move_page_to_notebook(
+        "LFW",
+        "page-b",
+        source_revision="rev-1",
+        target_notebook="Quick",
+    )
+
+    assert result["ok"] is False
+    assert result["reason"] == "unsupported_file_format"
+    assert "older Supernote file format" in result["error"]
+    assert uploader.uploaded == []
+
+
+@pytest.mark.asyncio
+async def test_reorder_preview_refuses_an_old_file_format(
+    tmp_path,
+    monkeypatch: [REDACTED],
+) -> None:
+    organizer_api = _api_module()
+    api = organizer_api.OrganizerApi(
+        uploader=_FakeUploader(),
+        snapshot_loader=lambda _name, _bytes: _snapshot(),
+        image_cache=_FakeCache(tmp_path / "page.png"),
+        page_renderer=lambda _snapshot, _page_id: Image.new("RGB", (20, 10), "white"),
+    )
+    monkeypatch.setattr(
+        organizer_api.note_reorder,
+        "reorder_pages",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            ValueError(
+                "Only latest file format version is supported "
+                "(SN_FILE_VER_20230015 != SN_FILE_VER_20260016)"
+            )
+        ),
+    )
+
+    result = await api.preview_reorder(
+        "LFW",
+        expected_revision="rev-1",
+        page_order=["page-b", "page-a"],
+    )
+
+    assert result["ok"] is False
+    assert result["reason"] == "unsupported_file_format"
+    assert "older Supernote file format" in result["error"]
+
+
+@pytest.mark.asyncio
 async def test_move_page_to_notebook_rejects_stale_source_revision(tmp_path) -> None:
     uploader = _FakeUploader()
     uploader.download_payloads = {"LFW.note": b"source-bytes"}

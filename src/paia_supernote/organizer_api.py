@@ -50,6 +50,25 @@ class _SnapshotCacheEntry:
     created_at: float
 
 
+_OLD_FORMAT_MARKER = "Only latest file format version is supported"
+_OLD_FORMAT_MESSAGE = (
+    "This note is in an older Supernote file format that the app can't "
+    "rewrite yet. Open it once on the Supernote so it saves in the current "
+    "format, then try again."
+)
+
+
+def _format_block(exc: Exception) -> dict[str, Any] | None:
+    """A refusal we can name: the note predates the format the writer rebuilds."""
+    if _OLD_FORMAT_MARKER in str(exc):
+        return {
+            "ok": False,
+            "reason": "unsupported_file_format",
+            "error": _OLD_FORMAT_MESSAGE,
+        }
+    return None
+
+
 class OrganizerApi:
     def __init__(
         self,
@@ -273,6 +292,9 @@ class OrganizerApi:
                 "error": str(exc),
             }
         except ValueError as exc:
+            blocked = _format_block(exc)
+            if blocked is not None:
+                return blocked
             return {
                 "ok": False,
                 "reason": "invalid_page_order",
@@ -308,6 +330,9 @@ class OrganizerApi:
                 "error": str(exc),
             }
         except ValueError as exc:
+            blocked = _format_block(exc)
+            if blocked is not None:
+                return blocked
             return {
                 "ok": False,
                 "reason": "invalid_page_order",
@@ -350,15 +375,21 @@ class OrganizerApi:
 
         source_page_index = source_snapshot.page_order.index(page_id)
         target_bytes = await self.uploader.download_notebook(f"{target_notebook}.note")
-        target_bytes_with_page = note_page_ops.copy_pages_to_end(
-            source_bytes,
-            target_bytes,
-            source_pages=[source_page_index],
-        )
-        source_bytes_without_page = note_page_ops.remove_pages(
-            source_bytes,
-            pages=[source_page_index],
-        )
+        try:
+            target_bytes_with_page = note_page_ops.copy_pages_to_end(
+                source_bytes,
+                target_bytes,
+                source_pages=[source_page_index],
+            )
+            source_bytes_without_page = note_page_ops.remove_pages(
+                source_bytes,
+                pages=[source_page_index],
+            )
+        except ValueError as exc:
+            blocked = _format_block(exc)
+            if blocked is not None:
+                return blocked
+            raise
 
         await self._upload_note_bytes(target_bytes_with_page, f"{target_notebook}.note")
         try:
