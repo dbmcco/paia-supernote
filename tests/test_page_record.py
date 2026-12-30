@@ -233,3 +233,31 @@ def test_a_removed_page_keeps_its_file_and_its_text(tmp_path: Path) -> None:
     notebook = (root / "Quick" / "_notebook.md").read_text()
     assert "2. [P2](P2.md)" not in notebook
     assert "Gone" in notebook
+
+
+def test_the_index_can_be_rebuilt_from_the_files_alone(tmp_path: Path) -> None:
+    from paia_supernote.page_record import load_record
+
+    record = _record(tmp_path)
+    record.observe("Quick", [("P1", "h1"), ("P2", "h2"), ("P3", "h3")])
+    record.append(_reading(page_id="P1", page_hash="h1", text="first line\nsecond line"))
+    record.append(
+        _reading(page_id="P1", page_hash="h1", model="qwen3-vl", read_at=T1, text="read again")
+    )
+    record.append(_reading(page_id="P1", page_hash="h0", read_at="2026-12-01T00:00:00+00:00", text="older ink"))
+    record.append(_reading(page_id="P2", page_hash="h2", text="page two"))
+    record.observe("Quick", [("P1", "h1"), ("P3", "h3")])
+    record.observe("Dev", [("P9", "h9")])
+    root = tmp_path / "record"
+    record.export(root)
+    before = {p.relative_to(root): p.read_bytes() for p in root.rglob("*.md")}
+
+    rebuilt = load_record(root, tmp_path / "rebuilt.db")
+    rebuilt_root = tmp_path / "rebuilt"
+    rebuilt.export(rebuilt_root)
+    after = {
+        p.relative_to(rebuilt_root): p.read_bytes()
+        for p in rebuilt_root.rglob("*.md")
+    }
+
+    assert before == after

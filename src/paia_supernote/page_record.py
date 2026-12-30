@@ -12,6 +12,7 @@ file is the index the sync writes through.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -337,6 +338,118 @@ class Record:
                 if stale.name not in names:
                     stale.unlink()
         return written
+
+
+EARLIER_HEADING = "## Earlier ink"
+_EARLIER_LINE = re.compile(r"^### (\S+) \u2014 (.+), (\S+)$")
+
+
+def _frontmatter(text: str) -> dict[str, str]:
+    lines = text.split("\n")
+    if not lines or lines[0].strip() != "---":
+        return {}
+    values: dict[str, str] = {}
+    for line in lines[1:]:
+        if line.strip() == "---":
+            break
+        name, _, value = line.partition(":")
+        if name.strip():
+            values[name.strip()] = value.strip()
+    return values
+
+
+def _parse_page_file(path: Path) -> dict:
+    """Read one exported page file back: its frontmatter and its readings."""
+    text = path.read_text()
+    front = _frontmatter(text)
+    body = text
+    if text.startswith("---\n"):
+        parts = text.split("\n---\n", 1)
+        body = parts[1] if len(parts) == 2 else ""
+    head, _, earlier = body.partition(EARLIER_HEADING)
+    readings: list[tuple[str, str, str, str]] = []
+    if front.get("model") and front.get("read_at"):
+        readings.append(
+            (
+                front.get("hash", ""),
+                front.get("model", ""),
+                front.get("read_at", ""),
+                head.strip("\n").rstrip(),
+            )
+        )
+    if earlier:
+        chunks = re.split(r"(?m)^(?=### )", earlier)
+        for chunk in chunks:
+            first, _, rest = chunk.partition("\n")
+            match = _EARLIER_LINE.match(first)
+            if match is None:
+                continue
+            hash_, model, read_at = match.groups()
+            readings.append((hash_, model, read_at, rest.strip("\n").rstrip()))
+    return {"front": front, "readings": readings}
+
+
+def load_record(root: Path, db_path: Path) -> Record:
+    """Rebuild the index from the Markdown tree alone: the files are the record."""
+    root = Path(root)
+    record = Record(db_path)
+    record.init_schema()
+    stamp = _now_iso()
+    for folder in sorted(path for path in root.iterdir() if path.is_dir()):
+        order_file = folder / "_notebook.md"
+        if not order_file.exists():
+            continue
+        order_text = order_file.read_text()
+        notebook = _frontmatter(order_text).get("notebook") or folder.name
+        active_ids = re.findall(r"^\d+\. \[([^\]]+)\]", order_text, flags=re.M)
+        gone_ids = re.findall(r"^- \[([^\]]+)\]", order_text, flags=re.M)
+        ordered: list[tuple[str, str]] = []
+        for page_id in active_ids:
+            parsed = _parse_page_file(folder / f"{page_id}.md")
+            hash_ = parsed["front"].get("hash", "")
+            ordered.append((page_id, hash_))
+            for page_hash, model, read_at, text in parsed["readings"]:
+                record.append(
+                    Reading(
+                        page_id=page_id,
+                        page_hash=page_hash,
+                        model=model,
+                        read_at=read_at,
+                        text=text,
+                    )
+                )
+        record.observe(notebook, ordered, now=stamp)
+        for page_id in gone_ids:
+            parsed = _parse_page_file(folder / f"{page_id}.md")
+            hash_ = parsed["front"].get("hash", "")
+            for page_hash, model, read_at, text in parsed["readings"]:
+                record.append(
+                    Reading(
+                        page_id=page_id,
+                        page_hash=page_hash,
+                        model=model,
+                        read_at=read_at,
+                        text=text,
+                    )
+                )
+            with connect(record.db_path) as conn:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO page (notebook, page_id, page_hash, page_index,
+                                                 active, first_seen, last_seen, gone_at)
+                    VALUES (?, ?, ?, ?, 0, ?, ?, ?)
+                    """,
+                    (
+                        notebook,
+                        page_id,
+                        hash_,
+                        len(ordered) + len(gone_ids),
+                        stamp,
+                        stamp,
+                        stamp,
+                    ),
+                )
+    return record
 
 
 def _render_notebook(notebook: str, active: list[PageSpot], gone: list[PageSpot]) -> str:
