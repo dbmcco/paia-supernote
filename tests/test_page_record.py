@@ -246,6 +246,7 @@ def test_the_index_can_be_rebuilt_from_the_files_alone(tmp_path: Path) -> None:
     )
     record.append(_reading(page_id="P1", page_hash="h0", read_at="2026-12-01T00:00:00+00:00", text="older ink"))
     record.append(_reading(page_id="P2", page_hash="h2", text="page two"))
+    record.append(_reading(page_id="P99", page_hash="h99", text="unfiled page"))
     record.observe("Quick", [("P1", "h1"), ("P3", "h3")])
     record.observe("Dev", [("P9", "h9")])
     root = tmp_path / "record"

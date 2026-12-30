@@ -313,6 +313,18 @@ class Record:
             for row in rows
         ]
 
+    def orphan_page_ids(self) -> list[str]:
+        """Pages that have a reading but are in no notebook the record knows."""
+        with connect(self.db_path) as conn:
+            rows = conn.execute(
+                """
+                SELECT DISTINCT r.page_id FROM reading r
+                WHERE NOT EXISTS (SELECT 1 FROM page p WHERE p.page_id = r.page_id)
+                ORDER BY r.page_id
+                """
+            ).fetchall()
+        return [row[0] for row in rows]
+
     # -- the files --------------------------------------------------------
 
     def export(self, root: Path) -> list[Path]:
@@ -334,6 +346,29 @@ class Record:
                 page_path.write_text(_render_page(spot, self.readings(spot.page_id)))
                 names.add(page_path.name)
                 written.append(page_path)
+            for stale in folder.glob("*.md"):
+                if stale.name not in names:
+                    stale.unlink()
+        orphans = self.orphan_page_ids()
+        if orphans:
+            folder = root / "_unfiled"
+            folder.mkdir(parents=True, exist_ok=True)
+            names = set()
+            for page_id in orphans:
+                readings = self.readings(page_id)
+                spot = PageSpot(
+                    notebook="_unfiled",
+                    page_id=page_id,
+                    page_hash=readings[-1].page_hash,
+                    page_index=0,
+                    active=False,
+                )
+                path = folder / f"{page_id}.md"
+                path.write_text(
+                    _render_page(spot, readings, state_override="unfiled")
+                )
+                names.add(path.name)
+                written.append(path)
             for stale in folder.glob("*.md"):
                 if stale.name not in names:
                     stale.unlink()
@@ -449,6 +484,21 @@ def load_record(root: Path, db_path: Path) -> Record:
                         stamp,
                     ),
                 )
+    unfiled = root / "_unfiled"
+    if unfiled.is_dir():
+        for page_file in sorted(unfiled.glob("*.md")):
+            parsed = _parse_page_file(page_file)
+            page_id = parsed["front"].get("page") or page_file.stem
+            for page_hash, model, read_at, text in parsed["readings"]:
+                record.append(
+                    Reading(
+                        page_id=page_id,
+                        page_hash=page_hash,
+                        model=model,
+                        read_at=read_at,
+                        text=text,
+                    )
+                )
     return record
 
 
@@ -469,7 +519,9 @@ def _render_notebook(notebook: str, active: list[PageSpot], gone: list[PageSpot]
     return "\n".join(lines) + "\n"
 
 
-def _render_page(spot: PageSpot, readings: list[Reading]) -> str:
+def _render_page(
+    spot: PageSpot, readings: list[Reading], *, state_override: str | None = None
+) -> str:
     current = next(
         (
             reading
@@ -478,7 +530,9 @@ def _render_page(spot: PageSpot, readings: list[Reading]) -> str:
         ),
         None,
     )
-    if not spot.active:
+    if state_override is not None:
+        state = state_override
+    elif not spot.active:
         state = "gone"
     elif current is not None:
         state = "read"
