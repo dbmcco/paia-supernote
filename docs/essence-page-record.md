@@ -1,5 +1,5 @@
 # Essence: page record
-PROVISIONAL
+Accepted: Braydon, 2026-12-30
 
 ## Asked
 - "start OCR'ing the pages and keeping a version controlled record in the backend"
