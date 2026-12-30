@@ -227,6 +227,7 @@ def _render_page_dialog() -> str:
         '<button id="page-zoom-out" type="button" aria-label="Zoom out" title="Zoom out">&#8722;</button>'
         '<button id="page-zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>'
         "</div>"
+        '<button id="page-text-toggle" type="button" aria-pressed="false" title="Flip the page to its text">Text</button>'
         '<button id="add-text-box" type="button" aria-pressed="false">Add text box</button>'
         '<button class="page-close" type="button" aria-label="Close page">Close</button>'
         "</div>"
@@ -236,10 +237,10 @@ def _render_page_dialog() -> str:
         '<img id="page-canvas-image" alt="" draggable="false">'
         '<div class="textbox-layer" id="textbox-layer"></div>'
         "</div>"
-        "</div>"
         '<div class="page-text" id="page-text" hidden>'
         '<p class="page-text-meta" id="page-text-meta"></p>'
         '<pre class="page-text-body" id="page-text-body"></pre>'
+        "</div>"
         "</div>"
         "</div>"
         "</div>"
@@ -403,11 +404,11 @@ h2 { font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
 .page-canvas { position: relative; margin: 0 auto; width: fit-content; line-height: 0; border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
 .page-canvas.placing { cursor: crosshair; outline: 2px dashed var(--accent); outline-offset: 4px; }
 .page-canvas img { display: block; width: 100%; height: auto; user-select: none; background: var(--paper); }
-.page-text { padding: 12px 16px 14px; border-top: 1px solid var(--line); background: var(--surface); max-height: 34vh; overflow: auto; }
+.page-text { max-width: 680px; margin: 0 auto; padding: 20px 22px 24px; background: var(--surface); border-radius: var(--r); box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
 .page-text[hidden] { display: none; }
-.page-text-meta { margin: 0 0 6px; font-size: 12px; color: var(--ink-3); }
+.page-text-meta { margin: 0 0 10px; font-size: 12px; color: var(--ink-3); }
 .page-text-meta:empty { display: none; }
-.page-text-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; line-height: 1.45; color: var(--ink); }
+.page-text-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 15px; line-height: 1.55; color: var(--ink); }
 .textbox-layer { position: absolute; inset: 0; line-height: 1.25; }
 .textbox-wrap { position: absolute; line-height: 1.25; }
 .textbox { min-height: 1.2em; padding: 2px 4px; border-radius: 4px; background: rgba(47, 111, 235, .08); box-shadow: inset 0 0 0 1px rgba(47, 111, 235, .3); color: #111827; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
@@ -1205,6 +1206,19 @@ const addTextBoxButton = document.querySelector('#add-text-box');
 const pageText = document.querySelector('#page-text');
 const pageTextMeta = document.querySelector('#page-text-meta');
 const pageTextBody = document.querySelector('#page-text-body');
+const pageTextToggle = document.querySelector('#page-text-toggle');
+let pageTextMode = false;
+
+function applyPageTextMode() {
+  if (!pageCanvas || !pageText) return;
+  pageCanvas.hidden = pageTextMode;
+  pageText.hidden = !pageTextMode;
+  pageTextToggle?.setAttribute('aria-pressed', String(pageTextMode));
+  if (addTextBoxButton) addTextBoxButton.hidden = pageTextMode;
+  const zoom = pageDialog?.querySelector('.page-zoom');
+  if (zoom) zoom.hidden = pageTextMode;
+  if (!pageTextMode) fitPageToStage();
+}
 const PAGE_MIN_SCALE = 0.45;
 const PAGE_MAX_SCALE = 0.75;
 const PAGE_STAGE_PADDING = 32;
@@ -1230,8 +1244,7 @@ function pageFitWidth() {
   const header = pageDialog?.querySelector('.page-header');
   const headerHeight = header ? header.getBoundingClientRect().height : 56;
   const maxWidth = window.innerWidth * 0.94 - PAGE_STAGE_PADDING;
-  const textHeight = pageText && !pageText.hidden ? pageText.getBoundingClientRect().height : 0;
-  const maxHeight = window.innerHeight * 0.94 - headerHeight - PAGE_STAGE_PADDING - textHeight;
+  const maxHeight = window.innerHeight * 0.94 - headerHeight - PAGE_STAGE_PADDING;
   const fit = Math.min(maxWidth / activePage.width, maxHeight / activePage.height);
   const floor = window.innerWidth < PAGE_NARROW_WIDTH ? PAGE_MIN_SCALE : 0;
   const scale = Math.min(PAGE_MAX_SCALE, Math.max(fit, floor)) * pageZoom;
@@ -1439,6 +1452,7 @@ async function openPageView(tile) {
   if (!wasOpen) pageOpener = visibleOpener(tile);
   pageDialog.hidden = false;
   fitPageToStage();
+  applyPageTextMode();
   if (!wasOpen) addTextBoxButton?.focus();
   try {
     const response = await fetch('/api/notebooks/' + encodeURIComponent(notebookName) + '/textboxes');
@@ -1457,7 +1471,6 @@ let pageTextView = 0;
 async function loadPageText(notebookName, pageId) {
   if (!pageText || !pageTextMeta || !pageTextBody) return;
   const view = ++pageTextView;
-  pageText.hidden = true;
   pageTextMeta.textContent = '';
   pageTextBody.textContent = '';
   try {
@@ -1472,14 +1485,18 @@ async function loadPageText(notebookName, pageId) {
     } else if (data.state === 'unread') {
       pageTextBody.textContent = 'Not read yet.';
     } else {
-      return;
+      pageTextBody.textContent = 'No reading of this page yet.';
     }
-    pageText.hidden = false;
-    fitPageToStage();
+    applyPageTextMode();
   } catch (error) {
     return;
   }
 }
+
+pageTextToggle?.addEventListener('click', () => {
+  pageTextMode = !pageTextMode;
+  applyPageTextMode();
+});
 
 function closePageView() {
   if (!pageDialog || pageDialog.hidden) return;
@@ -1489,7 +1506,8 @@ function closePageView() {
   activeTextBoxes = [];
   pageZoom = 1;
   pageTextView++;
-  if (pageText) pageText.hidden = true;
+  pageTextMode = false;
+  applyPageTextMode();
   if (textboxLayer) textboxLayer.innerHTML = '';
   if (pageOpener && pageOpener.isConnected) pageOpener.focus();
   pageOpener = null;

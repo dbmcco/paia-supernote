@@ -650,3 +650,17 @@ def test_render_index_page_view_shows_the_pages_text() -> None:
     assert "'/text'" in html
     assert "Not read yet." in html
     assert "Read by " in html
+
+
+def test_render_index_page_view_flips_between_the_page_and_its_text() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert 'id="page-text-toggle"' in html
+    assert "let pageTextMode = false;" in html
+    assert "function applyPageTextMode" in html
+    assert "pageCanvas.hidden = pageTextMode" in html
+    assert "pageText.hidden = !pageTextMode" in html
+    assert "addTextBoxButton.hidden = pageTextMode" in html
+    assert "pageTextToggle?.addEventListener('click'" in html
