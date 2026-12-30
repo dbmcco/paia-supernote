@@ -39,6 +39,14 @@ and commits in `~/supernote-record` only when something changed.
   diverged). So a spot is (notebook, page id) and a reading is (page id, hash).
 - A copy in two notebooks reads the same ink once; a move carries its text.
 
+## Where to read it
+
+- organizer page view: open a page, the text is under the page with who read it
+  and when (GET /api/notebooks/{nb}/pages/{id}/text); unread ink says "Not read yet"
+- the files: any editor, grep, git log under ~/supernote-record
+- workbench notebooks.text: still reads the old page_state cache, not the record
+- chat: agents grep the files; no dedicated search verb yet
+
 ## State, 30 Dec 2026 12:50 ET
 
 27 notebooks, 681 pages, 238 readings, 487 unread. Fully read: Quick, Navicyte,
