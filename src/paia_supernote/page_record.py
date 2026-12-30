@@ -79,14 +79,15 @@ class Record:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS page (
-                    page_id TEXT PRIMARY KEY,
                     notebook TEXT NOT NULL,
+                    page_id TEXT NOT NULL,
                     page_hash TEXT NOT NULL,
                     page_index INTEGER NOT NULL,
                     active INTEGER NOT NULL DEFAULT 1,
                     first_seen TEXT NOT NULL,
                     last_seen TEXT NOT NULL,
-                    gone_at TEXT
+                    gone_at TEXT,
+                    PRIMARY KEY (notebook, page_id)
                 )
                 """
             )
@@ -162,12 +163,25 @@ class Record:
         *,
         now: str | None = None,
     ) -> Observed:
-        """Record what a notebook holds now: page ids in order, each with its hash."""
+        """Record what a notebook holds now: page ids in order, each with its hash.
+
+        A spot is (notebook, page id): a page id copied into a second notebook
+        is a second spot that reads the same ink, and a page id that appears
+        twice inside one notebook (a duplicated page) is one spot. A spot that
+        goes away while the same page id is active in another notebook moved;
+        it is dropped there rather than kept as a corpse.
+        """
         stamp = now or _now_iso()
         added: list[str] = []
         changed: list[str] = []
         moved: list[str] = []
-        seen = {page_id for page_id, _hash in pages}
+        removed: list[str] = []
+        ordered: list[tuple[str, str]] = []
+        for page_id, page_hash in pages:
+            if any(seen_id == page_id for seen_id, _hash in ordered):
+                continue
+            ordered.append((page_id, page_hash))
+        seen = {page_id for page_id, _hash in ordered}
         with connect(self.db_path) as conn:
             conn.execute(
                 """
@@ -177,47 +191,66 @@ class Record:
                 (notebook, stamp),
             )
             known = {
-                row[0]: (row[1], row[2], row[3])
+                row[0]: (row[1], bool(row[2]))
                 for row in conn.execute(
-                    "SELECT page_id, notebook, page_hash, active FROM page"
+                    "SELECT page_id, page_hash, active FROM page WHERE notebook = ?",
+                    (notebook,),
                 )
             }
-            for index, (page_id, page_hash) in enumerate(pages):
+            for index, (page_id, page_hash) in enumerate(ordered):
                 previous = known.get(page_id)
                 if previous is None:
                     added.append(page_id)
+                    gone_elsewhere = conn.execute(
+                        "DELETE FROM page WHERE page_id = ? AND active = 0",
+                        (page_id,),
+                    )
+                    if gone_elsewhere.rowcount:
+                        moved.append(page_id)
                     conn.execute(
                         """
-                        INSERT INTO page (page_id, notebook, page_hash, page_index,
+                        INSERT INTO page (notebook, page_id, page_hash, page_index,
                                           active, first_seen, last_seen, gone_at)
                         VALUES (?, ?, ?, ?, 1, ?, ?, NULL)
                         """,
-                        (page_id, notebook, page_hash, index, stamp, stamp),
+                        (notebook, page_id, page_hash, index, stamp, stamp),
                     )
                     continue
-                previous_notebook, previous_hash, _active = previous
-                if previous_notebook != notebook:
-                    moved.append(page_id)
-                elif previous_hash != page_hash:
+                previous_hash, _active = previous
+                if previous_hash != page_hash:
                     changed.append(page_id)
                 conn.execute(
                     """
-                    UPDATE page SET notebook = ?, page_hash = ?, page_index = ?,
-                                    active = 1, last_seen = ?, gone_at = NULL
-                    WHERE page_id = ?
+                    UPDATE page SET page_hash = ?, page_index = ?, active = 1,
+                                    last_seen = ?, gone_at = NULL
+                    WHERE notebook = ? AND page_id = ?
                     """,
-                    (notebook, page_hash, index, stamp, page_id),
+                    (page_hash, index, stamp, notebook, page_id),
                 )
-            removed = sorted(
+            for page_id in sorted(
                 page_id
-                for page_id, (where, _hash, active) in known.items()
-                if where == notebook and active and page_id not in seen
-            )
-            for page_id in removed:
-                conn.execute(
-                    "UPDATE page SET active = 0, gone_at = ?, last_seen = ? WHERE page_id = ?",
-                    (stamp, stamp, page_id),
-                )
+                for page_id, (_hash, active) in known.items()
+                if active and page_id not in seen
+            ):
+                elsewhere = conn.execute(
+                    "SELECT 1 FROM page WHERE page_id = ? AND active = 1 AND notebook <> ? LIMIT 1",
+                    (page_id, notebook),
+                ).fetchone()
+                if elsewhere is not None:
+                    conn.execute(
+                        "DELETE FROM page WHERE notebook = ? AND page_id = ?",
+                        (notebook, page_id),
+                    )
+                    moved.append(page_id)
+                else:
+                    conn.execute(
+                        """
+                        UPDATE page SET active = 0, gone_at = ?, last_seen = ?
+                        WHERE notebook = ? AND page_id = ?
+                        """,
+                        (stamp, stamp, notebook, page_id),
+                    )
+                    removed.append(page_id)
         return Observed(
             added=tuple(added),
             changed=tuple(changed),

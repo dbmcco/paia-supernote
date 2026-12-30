@@ -68,15 +68,41 @@ def test_observe_tracks_pages_by_id_hash_and_order(tmp_path: Path) -> None:
     ]
 
 
-def test_a_page_that_moves_notebook_is_moved_not_added(tmp_path: Path) -> None:
+def test_a_page_that_moves_notebook_leaves_no_corpse_behind(tmp_path: Path) -> None:
     record = _record(tmp_path)
     record.observe("Quick", [("P1", "h1"), ("P2", "h2")])
 
+    assert record.observe("Quick", [("P1", "h1")]) == Observed(
+        added=(), changed=(), moved=(), removed=("P2",)
+    )
     assert record.observe("Dev", [("P2", "h2")]) == Observed(
-        added=(), changed=(), moved=("P2",), removed=()
+        added=("P2",), changed=(), moved=("P2",), removed=()
     )
     assert [spot.page_id for spot in record.pages("Quick")] == ["P1"]
     assert [spot.page_id for spot in record.pages("Dev")] == ["P2"]
+    assert [spot.page_id for spot in record.pages("Quick", include_gone=True)] == ["P1"]
+
+
+def test_a_copied_page_in_two_notebooks_reads_the_same_ink_once(tmp_path: Path) -> None:
+    record = _record(tmp_path)
+    record.observe("PKM", [("P5", "h5"), ("P6", "h6")])
+    assert record.observe("Zettle", [("P5", "h5")]).added == ("P5",)
+
+    assert [(s.notebook, s.page_id) for s in record.unread()] == [
+        ("PKM", "P5"),
+        ("PKM", "P6"),
+        ("Zettle", "P5"),
+    ]
+
+    record.append(_reading(page_id="P5", page_hash="h5"))
+    assert [(s.notebook, s.page_id) for s in record.unread()] == [("PKM", "P6")]
+
+
+def test_a_page_id_twice_in_one_notebook_is_one_spot(tmp_path: Path) -> None:
+    record = _record(tmp_path)
+
+    assert record.observe("Zettle", [("P1", "h1"), ("P1", "h1")]).added == ("P1",)
+    assert len(record.pages("Zettle")) == 1
 
 
 def test_unread_is_every_current_page_hash_with_no_reading(tmp_path: Path) -> None:
