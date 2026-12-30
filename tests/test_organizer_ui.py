@@ -664,3 +664,19 @@ def test_render_index_page_view_flips_between_the_page_and_its_text() -> None:
     assert "pageText.hidden = !pageTextMode" in html
     assert "addTextBoxButton.hidden = pageTextMode" in html
     assert "pageTextToggle?.addEventListener('click'" in html
+
+
+def test_render_index_page_view_fits_a_phone_and_a_tablet() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert "@media (max-width: 560px)" in html
+    assert ".page-dialog { padding: 0; }" in html
+    assert "height: 100dvh" in html
+    assert "env(safe-area-inset-top)" in html
+    assert "env(safe-area-inset-bottom)" in html
+    assert ".page-actions { order: 3; width: 100%; flex-wrap: wrap; }" in html
+    assert ".page-actions button { min-width: 44px; min-height: 44px; }" in html
+    # Close sits beside the title, not inside the action row that wraps
+    assert "Add text box</button></div><button class=\"page-close\"" in html

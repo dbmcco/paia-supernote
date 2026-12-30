@@ -229,8 +229,8 @@ def _render_page_dialog() -> str:
         "</div>"
         '<button id="page-text-toggle" type="button" aria-pressed="false" title="Flip the page to its text">Text</button>'
         '<button id="add-text-box" type="button" aria-pressed="false">Add text box</button>'
-        '<button class="page-close" type="button" aria-label="Close page">Close</button>'
         "</div>"
+        '<button class="page-close" type="button" aria-label="Close page">Close</button>'
         "</div>"
         '<div class="page-stage">'
         '<div class="page-canvas" id="page-canvas">'
@@ -394,13 +394,13 @@ h2 { font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
 .page-dialog { position: fixed; inset: 0; z-index: 80; background: var(--bar); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .page-dialog[hidden] { display: none; }
 .page-panel { background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; max-height: 94vh; max-width: 94vw; overflow: hidden; }
-.page-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); }
-.page-header h2 { margin: 0; font-size: 14px; color: var(--ink); }
+.page-header { display: flex; align-items: center; justify-content: flex-start; gap: 16px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line); }
+.page-header h2 { margin: 0 auto 0 0; font-size: 14px; color: var(--ink); white-space: nowrap; }
 .page-actions { display: flex; align-items: center; gap: 6px; }
 .page-actions button { min-width: 32px; padding: 0 8px; }
 .page-pager { display: flex; align-items: center; gap: 2px; }
 .page-zoom { display: flex; align-items: center; gap: 2px; }
-.page-stage { overflow: auto; padding: 16px; background: var(--surface-2); }
+.page-stage { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px; background: var(--surface-2); }
 .page-canvas { position: relative; margin: 0 auto; width: fit-content; line-height: 0; border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
 .page-canvas.placing { cursor: crosshair; outline: 2px dashed var(--accent); outline-offset: 4px; }
 .page-canvas img { display: block; width: 100%; height: auto; user-select: none; background: var(--paper); }
@@ -480,9 +480,19 @@ h2 { font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
   .toolbar { height: auto; min-height: 60px; align-items: flex-start; flex-direction: column; padding: 12px; }
   .toolbar-actions { flex-wrap: wrap; }
 }
+@media (max-width: 560px) {
+  .page-dialog { padding: 0; }
+  .page-panel { width: 100%; height: 100dvh; max-height: none; max-width: none; border-radius: 0; }
+  .page-header { flex-wrap: wrap; row-gap: 6px; padding: 8px 10px; padding-top: calc(8px + env(safe-area-inset-top)); }
+  .page-header h2 { font-size: 16px; }
+  .page-actions { order: 3; width: 100%; flex-wrap: wrap; }
+  .page-stage { padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  .page-text { padding: 14px 12px 18px; }
+  .page-text-body { font-size: 14px; }
+}
 @media (pointer: coarse) {
   button, .drawer-close, .heading-link, .notebook, .density button { min-height: 44px; }
-  .page-menu-button, .textbox-grip, .textbox-remove, .density button { min-width: 44px; min-height: 44px; }
+  .page-menu-button, .textbox-grip, .textbox-remove, .density button, .page-actions button { min-width: 44px; min-height: 44px; }
   .page-meta { min-height: 44px; }
 }
 """
