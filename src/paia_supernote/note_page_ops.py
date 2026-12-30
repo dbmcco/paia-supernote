@@ -5,6 +5,8 @@ import os
 import tempfile
 from typing import Any
 
+import supernotelib.parser as sn_parser
+
 from .notebook_serializer import (
     clear_page_sections,
     load_notebook_preserving,
@@ -41,6 +43,26 @@ def copy_pages_to_end(
         target.pages.append(page)
     _sync_metadata_pages(target)
     return reconstruct_preserving(target)
+
+
+def upgrade_to_current_format(note_bytes: bytes) -> bytes | None:
+    """Rebuild a note in the newest Supernote file format, pages untouched.
+
+    The formats the parser reads carry the same header keys and the same page
+    blocks; what differs is the signature (a 2024 note says
+    SN_FILE_VER_20230015, today's says SN_FILE_VER_20260016). The writer only
+    produces the newest one, so a note written by older firmware cannot be
+    reordered or have pages moved until it is rebuilt. Returns None when the
+    note is already current.
+    """
+    notebook = _load_from_bytes(note_bytes)
+    metadata = notebook.get_metadata()
+    latest = sn_parser.SupernoteXParser.SN_SIGNATURES[-1]
+    if metadata.signature == latest:
+        return None
+    metadata.signature = latest
+    notebook.signature = latest
+    return reconstruct_preserving(notebook)
 
 
 def remove_pages(source_bytes: bytes, *, pages: list[int]) -> bytes:

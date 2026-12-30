@@ -372,7 +372,7 @@ class SupernoteUploader:
 
             # 3. Swap: remove the old copy, put the verified bytes under the name.
             if file_id:
-                await self._delete_by_ids([file_id])
+                await self._delete_by_ids([file_id], directory_id=directory_id)
                 await self._wait_for_target_absent(target_name)
             await self._rename_cloud_file(staging_name, target_name)
             await self._wait_for_stable_single_target(
@@ -548,15 +548,23 @@ class SupernoteUploader:
             }
         )
 
-    async def _delete_by_ids(self, file_ids: list) -> None:
-        """Delete cloud files by ID list. No-op on empty list."""
+    async def _delete_by_ids(
+        self, file_ids: list, *, directory_id: str | None = None
+    ) -> None:
+        """Delete cloud files by ID list. No-op on empty list.
+
+        The cloud checks the folder: an id that lives in a Note subfolder is
+        refused with E0305 ("The file or folder has been moved") when it is
+        sent with the root id, so the caller passes the folder the files are
+        in. Defaults to the root Note folder.
+        """
         if not file_ids:
             return
         result = await self._api_call(
             "/api/file/delete",
             {
                 "idList": file_ids,
-                "directoryId": self.NOTE_FOLDER_ID,
+                "directoryId": directory_id or self.NOTE_FOLDER_ID,
             },
         )
         if result.get("status") != 200:
@@ -1056,7 +1064,7 @@ class SupernoteUploader:
         the last attempt: it takes the real name first (so the cloud never goes
         without a copy), and the replace runs on top of it.
         """
-        stale: list[tuple[str, int]] = []  # (id, updateTime ms)
+        stale: list[tuple[str, int, str]] = []  # (id, updateTime ms, directory)
         fresh_age: float | None = None
         for entry in await self.list_note_files_recursive():
             if entry.get("isFolder") != "N" or entry.get("fileName") != staging_name:
@@ -1064,7 +1072,8 @@ class SupernoteUploader:
             updated_ms = int(entry.get("updateTime") or 0)
             age = time.time() - updated_ms / 1000 if updated_ms else 0.0
             if age >= self.STALE_STAGING_SECONDS:
-                stale.append((str(entry["id"]), updated_ms))
+                directory = str(entry.get("_directoryId") or self.NOTE_FOLDER_ID)
+                stale.append((str(entry["id"]), updated_ms, directory))
             else:
                 fresh_age = age if fresh_age is None else min(fresh_age, age)
         if fresh_age is not None:
@@ -1075,17 +1084,31 @@ class SupernoteUploader:
         if not stale:
             return
         if await self._resolve_notebook_entry(target_name) is not None:
-            await self._delete_by_ids([file_id for file_id, _ in stale])
+            await self._delete_in_folders(
+                [(file_id, directory) for file_id, _updated, directory in stale]
+            )
             await self._wait_for_target_absent(staging_name)
             return
         # No target: the newest leftover is the best copy there is. Put it under
         # the real name; any older duplicates are then beside a target and go.
         stale.sort(key=lambda item: item[1], reverse=True)
         await self._rename_cloud_file(staging_name, target_name)
-        leftovers = await self._find_file_ids(staging_name)
+        leftovers = [
+            (str(entry["id"]), str(entry.get("_directoryId") or self.NOTE_FOLDER_ID))
+            for entry in await self.list_note_files_recursive()
+            if entry.get("isFolder") == "N" and entry.get("fileName") == staging_name
+        ]
         if leftovers:
-            await self._delete_by_ids(leftovers)
+            await self._delete_in_folders(leftovers)
             await self._wait_for_target_absent(staging_name)
+
+    async def _delete_in_folders(self, targets: list[tuple[str, str]]) -> None:
+        """Delete files one folder at a time: the cloud checks the folder."""
+        by_directory: dict[str, list[str]] = {}
+        for file_id, directory_id in targets:
+            by_directory.setdefault(directory_id, []).append(file_id)
+        for directory_id, file_ids in by_directory.items():
+            await self._delete_by_ids(file_ids, directory_id=directory_id)
 
     async def _cloud_copy_matches(self, target_name: str, local_bytes: bytes) -> bool:
         """Return True when the cloud copy of target_name is byte-identical."""

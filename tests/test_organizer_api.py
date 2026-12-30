@@ -474,6 +474,60 @@ async def test_apply_reorder_uploads_reordered_bytes_without_second_download(
 
 
 @pytest.mark.asyncio
+async def test_upgrade_notebook_format_rebuilds_an_old_note_and_backs_it_up(
+    tmp_path,
+) -> None:
+    import supernotelib.parser as sn_parser
+
+    from tests.notebook_probe import FIXTURE
+
+    organizer_api = _api_module()
+    latest = sn_parser.SupernoteXParser.SN_SIGNATURES[-1]
+    old_bytes = FIXTURE.read_bytes().replace(
+        latest.encode(), b"SN_FILE_VER_20230015"
+    )
+    uploader = _FakeUploader()
+    uploader.download_payloads = {"Deloitte.note": old_bytes}
+    api = organizer_api.OrganizerApi(
+        uploader=uploader,
+        snapshot_loader=lambda _name, _bytes: _snapshot(),
+        image_cache=_FakeCache(tmp_path / "page.png"),
+        page_renderer=lambda _snapshot, _page_id: Image.new("RGB", (20, 10), "white"),
+        backups_root=tmp_path / "backups",
+    )
+
+    result = await api.upgrade_notebook_format("Deloitte")
+
+    assert result["ok"] is True
+    assert result["changed"] is True
+    assert [target for _path, target in uploader.uploaded] == ["Deloitte.note"]
+    assert latest.encode() in uploader.uploaded_bytes[0]
+    assert Path(result["backup"]).read_bytes() == old_bytes
+    assert result["backup"].startswith(str(tmp_path / "backups"))
+
+
+@pytest.mark.asyncio
+async def test_upgrade_notebook_format_leaves_a_current_note_alone(tmp_path) -> None:
+    from tests.notebook_probe import FIXTURE
+
+    organizer_api = _api_module()
+    uploader = _FakeUploader()
+    uploader.download_payloads = {"Quick.note": FIXTURE.read_bytes()}
+    api = organizer_api.OrganizerApi(
+        uploader=uploader,
+        snapshot_loader=lambda _name, _bytes: _snapshot(),
+        image_cache=_FakeCache(tmp_path / "page.png"),
+        page_renderer=lambda _snapshot, _page_id: Image.new("RGB", (20, 10), "white"),
+        backups_root=tmp_path / "backups",
+    )
+
+    result = await api.upgrade_notebook_format("Quick")
+
+    assert result == {"ok": True, "changed": False, "reason": "already_current"}
+    assert uploader.uploaded == []
+
+
+@pytest.mark.asyncio
 async def test_move_page_to_notebook_uploads_target_then_source(
     tmp_path,
     monkeypatch: pytest.MonkeyPatch,

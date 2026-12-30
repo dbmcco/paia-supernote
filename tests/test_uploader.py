@@ -1059,7 +1059,9 @@ class TestFolderSupport:
         with replace_steps(
             uploader,
             _resolve_notebook_location=AsyncMock(return_value=("lfw-1", COS_ID)),
-            _delete_by_ids=AsyncMock(side_effect=lambda ids: order.append("delete")),
+            _delete_by_ids=AsyncMock(
+                side_effect=lambda ids, **_kwargs: order.append("delete")
+            ),
             _initiate_upload_with_recovery=AsyncMock(return_value={}),
             _upload_to_s3=AsyncMock(),
             _finish_upload=AsyncMock(),
@@ -1072,7 +1074,9 @@ class TestFolderSupport:
         ) as steps:
             result = await uploader.upload_notebook(mock_note_file, "LFW.note")
             assert result is True
-            steps._delete_by_ids.assert_awaited_once_with(["lfw-1"])  # the cos/ copy by id
+            steps._delete_by_ids.assert_awaited_once_with(
+                ["lfw-1"], directory_id=COS_ID
+            )  # the cos/ copy by id, in the folder it lives in
             _, apply_kwargs = steps._initiate_upload_with_recovery.call_args
             assert apply_kwargs.get("directory_id") == COS_ID
             _, finish_kwargs = steps._finish_upload.call_args

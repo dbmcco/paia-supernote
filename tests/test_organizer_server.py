@@ -33,6 +33,12 @@ class _FakeOrganizerApi:
         self.move_requests: list[tuple[str, str, str, str]] = []
         self.textbox_saves: list[tuple[str, dict]] = []
         self.textbox_removals: list[tuple[str, str]] = []
+        self.upgraded: list[str] = []
+        self.upgrade_result: dict = {"ok": True, "changed": True}
+
+    async def upgrade_notebook_format(self, notebook_name: str) -> dict:
+        self.upgraded.append(notebook_name)
+        return self.upgrade_result
 
     async def list_notebooks(self) -> list[dict]:
         return [
@@ -288,6 +294,43 @@ def test_apply_reorder_post_route_returns_api_result(tmp_path: Path) -> None:
     assert status == 200
     assert body == {"ok": True, "snapshot": {"notebook_name": "LFW"}}
     assert api.apply_requests == [("LFW", "rev-1", ["page-a"])]
+
+
+def test_upgrade_post_route_returns_api_result(tmp_path: Path) -> None:
+    api = _FakeOrganizerApi(tmp_path / "page.png")
+
+    with _RunningServer(api) as server:
+        request = Request(
+            f"{server.base_url}/api/notebooks/Deloitte/upgrade",
+            data=b"{}",
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(request, timeout=5) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+
+    assert response.status == 200
+    assert payload == {"ok": True, "changed": True}
+    assert api.upgraded == ["Deloitte"]
+
+
+def test_upgrade_post_route_maps_a_refusal_to_422(tmp_path: Path) -> None:
+    api = _FakeOrganizerApi(tmp_path / "page.png")
+    api.upgrade_result = {"ok": False, "reason": "already_current"}
+
+    with _RunningServer(api) as server:
+        request = Request(
+            f"{server.base_url}/api/notebooks/Deloitte/upgrade",
+            data=b"{}",
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(HTTPError) as caught:
+            urlopen(request, timeout=5)
+        body = json.loads(caught.value.read().decode("utf-8"))
+
+    assert caught.value.code == 422
+    assert body["reason"] == "already_current"
 
 
 def test_move_page_post_route_returns_api_result(tmp_path: Path) -> None:

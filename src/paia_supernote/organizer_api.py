@@ -81,6 +81,7 @@ class OrganizerApi:
         snapshot_max_age_s: float = SNAPSHOT_MAX_AGE_S,
         page_text: Callable[[str], dict[int, str]] | None = None,
         text_boxes: Any = None,
+        backups_root: Path | None = None,
     ) -> None:
         self.uploader = uploader
         self.snapshot_loader = snapshot_loader
@@ -90,6 +91,7 @@ class OrganizerApi:
         self.page_renderer = page_renderer
         self.listing_ttl_s = listing_ttl_s
         self.snapshot_max_age_s = snapshot_max_age_s
+        self.backups_root = backups_root
         self._snapshots: dict[tuple[str, str], NotebookSnapshot] = {}
         self._listing: _ListingCache | None = None
         self._snapshot_payloads: dict[str, _SnapshotCacheEntry] = {}
@@ -346,6 +348,37 @@ class OrganizerApi:
             "ok": True,
             "revision": hashlib.sha256(reordered_bytes).hexdigest(),
         }
+
+    async def upgrade_notebook_format(self, notebook_name: str) -> dict[str, Any]:
+        """Rebuild an old-format note in the newest format, pages unchanged.
+
+        The original bytes are kept under backups_root before the upload. A
+        note already in the current format writes nothing and answers
+        changed: False.
+        """
+        note_bytes = await self.uploader.download_notebook(f"{notebook_name}.note")
+        upgraded = note_page_ops.upgrade_to_current_format(note_bytes)
+        if upgraded is None:
+            return {"ok": True, "changed": False, "reason": "already_current"}
+        backup = self._backup_note(notebook_name, note_bytes)
+        await self._upload_note_bytes(upgraded, f"{notebook_name}.note")
+        self._invalidate_cached_page(notebook_name)
+        return {
+            "ok": True,
+            "changed": True,
+            "revision": hashlib.sha256(upgraded).hexdigest(),
+            "backup": str(backup) if backup is not None else None,
+        }
+
+    def _backup_note(self, notebook_name: str, note_bytes: bytes) -> Path | None:
+        if self.backups_root is None:
+            return None
+        stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+        directory = self.backups_root / stamp
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / f"{notebook_name}.note"
+        path.write_bytes(note_bytes)
+        return path
 
     async def move_page_to_notebook(
         self,

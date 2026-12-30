@@ -246,3 +246,25 @@ class TestPageOpsKeepWhatTheDeviceSees:
         data = FIXTURE.read_bytes()
         out = self._write(tmp_path, copy_pages_to_end(data, data, source_pages=[1]))
         assert page_sections(out) == before + [before[1]]
+
+
+def test_upgrade_to_current_format_keeps_every_page_section(tmp_path) -> None:
+    import supernotelib.parser as sn_parser
+
+    from tests.notebook_probe import FIXTURE, page_sections
+
+    latest = sn_parser.SupernoteXParser.SN_SIGNATURES[-1]
+    assert note_page_ops.upgrade_to_current_format(FIXTURE.read_bytes()) is None
+
+    old_bytes = FIXTURE.read_bytes().replace(
+        latest.encode(), b"SN_FILE_VER_20230015"
+    )
+    upgraded = note_page_ops.upgrade_to_current_format(old_bytes)
+
+    assert upgraded is not None
+    path = tmp_path / "upgraded.note"
+    path.write_bytes(upgraded)
+    notebook = sn_parser.load_notebook(str(path))
+    assert notebook.get_metadata().signature == latest
+    assert notebook.get_total_pages() == 2
+    assert page_sections(path) == page_sections(FIXTURE)

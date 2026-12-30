@@ -161,6 +161,21 @@ def make_organizer_handler(
                 self._send_json(self.organizer_api.save_text_box(parts[2], payload))
                 return
             if (
+                len(parts) == 4
+                and parts[:2] == ["api", "notebooks"]
+                and parts[3] == "upgrade"
+            ):
+                result = self._run_async(
+                    self.organizer_api.upgrade_notebook_format(parts[2])
+                )
+                status = (
+                    HTTPStatus.OK
+                    if result.get("ok")
+                    else HTTPStatus.UNPROCESSABLE_ENTITY
+                )
+                self._send_json(result, status=status)
+                return
+            if (
                 len(parts) == 6
                 and parts[:2] == ["api", "notebooks"]
                 and parts[3] == "textboxes"

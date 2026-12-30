@@ -65,12 +65,16 @@ def page_text_reader(state_db_path: Path | str) -> Any:
     return read
 
 
+DEFAULT_BACKUPS_ROOT = Path("~/.paia/supernote/backups").expanduser()
+
+
 def create_organizer_api(
     *,
     uploader: Any,
     cache_dir: Path | str | None = None,
     page_text: Any = None,
     text_boxes: Any = None,
+    backups_root: Path | str | None = None,
 ) -> OrganizerApi:
     runtime = OrganizerRuntime()
     return OrganizerApi(
@@ -80,6 +84,7 @@ def create_organizer_api(
         page_renderer=runtime.page_renderer,
         page_text=page_text,
         text_boxes=text_boxes,
+        backups_root=Path(backups_root) if backups_root else DEFAULT_BACKUPS_ROOT,
     )
 
 
