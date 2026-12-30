@@ -304,6 +304,51 @@ class SupernoteReader:
 
         return results
 
+    @property
+    def vision_model_name(self) -> str:
+        """The model the configured vision backend reads pages with."""
+        if self.vision_backend == "zai":
+            return self.zai_vision_model
+        if self.vision_backend == "lunaroute":
+            return self.lunaroute_vision_model
+        if self.vision_backend == "ollama":
+            return self.ollama_model
+        return self.anthropic_model
+
+    async def transcribe_pages(
+        self, note_bytes: bytes, *, pages: list[int]
+    ) -> tuple[dict[int, str], dict[int, str]]:
+        """The vision text of each named page and nothing else - no classify.
+
+        Returns (texts, failures). A page the model answered with nothing is a
+        blank-page reading (""); a page whose call raised is in failures with
+        its error, so one bad page never costs the others.
+        """
+        tmp_fd, tmp_path = tempfile.mkstemp(suffix=".note")
+        try:
+            os.write(tmp_fd, note_bytes)
+            os.close(tmp_fd)
+
+            notebook = supernotelib.load_notebook(tmp_path)
+            converter = ImageConverter(notebook)
+            total = notebook.get_total_pages()
+            texts: dict[int, str] = {}
+            failures: dict[int, str] = {}
+            for page_num in pages:
+                if page_num < 0 or page_num >= total:
+                    failures[page_num] = "page not in the note"
+                    continue
+                try:
+                    page_image = converter.convert(page_num)
+                    text = await self._transcribe_page(page_image)
+                except Exception as exc:
+                    failures[page_num] = str(exc) or type(exc).__name__
+                    continue
+                texts[page_num] = text or ""
+            return texts, failures
+        finally:
+            os.unlink(tmp_path)
+
     async def _transcribe_page(self, page_image) -> Optional[str]:
         """Transcribe page content using the configured vision backend."""
         img_b64 = self._page_image_to_b64(page_image)
