@@ -637,3 +637,16 @@ def test_render_index_saves_show_a_toast_and_drag_shows_a_line() -> None:
     assert "Text box deleted" in html
     assert "function showDropLine" in html
     assert "drop-line" in html
+
+
+def test_render_index_page_view_shows_the_pages_text() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert 'id="page-text"' in html
+    assert 'id="page-text-body"' in html
+    assert "function loadPageText" in html
+    assert "'/text'" in html
+    assert "Not read yet." in html
+    assert "Read by " in html

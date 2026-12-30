@@ -35,10 +35,14 @@ class _FakeOrganizerApi:
         self.textbox_removals: list[tuple[str, str]] = []
         self.upgraded: list[str] = []
         self.upgrade_result: dict = {"ok": True, "changed": True}
+        self.page_reading_result: dict = {"state": "read", "text": "hello"}
 
     async def upgrade_notebook_format(self, notebook_name: str) -> dict:
         self.upgraded.append(notebook_name)
         return self.upgrade_result
+
+    async def page_reading(self, notebook_name: str, page_id: str) -> dict:
+        return self.page_reading_result
 
     async def list_notebooks(self) -> list[dict]:
         return [
@@ -470,3 +474,16 @@ def test_textboxes_routes_list_save_and_delete(tmp_path: Path) -> None:
     assert api.textbox_saves[0][1]["text"] == "note"
     assert delete_status == 200 and removed == {"ok": True, "id": "box-2"}
     assert api.textbox_removals == [("LFW", "box-2")]
+
+
+def test_page_text_route_returns_the_records_reading(tmp_path: Path) -> None:
+    api = _FakeOrganizerApi(tmp_path / "page.png")
+
+    with _RunningServer(api) as server:
+        with urlopen(
+            f"{server.base_url}/api/notebooks/LFW/pages/page-a/text", timeout=5
+        ) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+
+    assert response.status == 200
+    assert payload == {"state": "read", "text": "hello"}

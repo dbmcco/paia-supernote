@@ -82,6 +82,7 @@ class OrganizerApi:
         page_text: Callable[[str], dict[int, str]] | None = None,
         text_boxes: Any = None,
         backups_root: Path | None = None,
+        record: Any = None,
     ) -> None:
         self.uploader = uploader
         self.snapshot_loader = snapshot_loader
@@ -92,6 +93,7 @@ class OrganizerApi:
         self.listing_ttl_s = listing_ttl_s
         self.snapshot_max_age_s = snapshot_max_age_s
         self.backups_root = backups_root
+        self.record = record
         self._snapshots: dict[tuple[str, str], NotebookSnapshot] = {}
         self._listing: _ListingCache | None = None
         self._snapshot_payloads: dict[str, _SnapshotCacheEntry] = {}
@@ -347,6 +349,30 @@ class OrganizerApi:
         return {
             "ok": True,
             "revision": hashlib.sha256(reordered_bytes).hexdigest(),
+        }
+
+    async def page_reading(self, notebook_name: str, page_id: str) -> dict[str, Any]:
+        """The record's reading of a page's current ink, for the page view.
+
+        Reads the record only: no OCR call. A page whose ink changed since its
+        last reading answers unread rather than showing the old ink's text.
+        """
+        if self.record is None:
+            return {"state": "unavailable"}
+        snapshot = await self.get_snapshot(notebook_name)
+        page = (snapshot.get("pages") or {}).get(page_id)
+        if not page:
+            return {"state": "unknown"}
+        reading = self.record.latest(
+            page_id, str(page.get("content_hash") or "")
+        )
+        if reading is None:
+            return {"state": "unread"}
+        return {
+            "state": "read",
+            "text": reading.text,
+            "model": reading.model,
+            "read_at": reading.read_at,
         }
 
     async def upgrade_notebook_format(self, notebook_name: str) -> dict[str, Any]:

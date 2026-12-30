@@ -75,8 +75,14 @@ def create_organizer_api(
     page_text: Any = None,
     text_boxes: Any = None,
     backups_root: Path | str | None = None,
+    record_db: Path | str | None = None,
 ) -> OrganizerApi:
+    from .page_record import Record
+    from .record_sync import DEFAULT_RECORD_DB
+
     runtime = OrganizerRuntime()
+    record_path = Path(record_db) if record_db else DEFAULT_RECORD_DB
+    record = Record(record_path) if record_path.exists() else None
     return OrganizerApi(
         uploader=uploader,
         snapshot_loader=runtime.snapshot_loader,
@@ -85,6 +91,7 @@ def create_organizer_api(
         page_text=page_text,
         text_boxes=text_boxes,
         backups_root=Path(backups_root) if backups_root else DEFAULT_BACKUPS_ROOT,
+        record=record,
     )
 
 

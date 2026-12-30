@@ -91,6 +91,18 @@ def make_organizer_handler(
                 return
 
             if (
+                len(parts) == 6
+                and parts[:2] == ["api", "notebooks"]
+                and parts[3] == "pages"
+                and parts[5] == "text"
+            ):
+                result = self._run_async(
+                    self.organizer_api.page_reading(parts[2], parts[4])
+                )
+                self._send_json(result)
+                return
+
+            if (
                 len(parts) == 4
                 and parts[:2] == ["api", "notebooks"]
                 and parts[3] == "textboxes"

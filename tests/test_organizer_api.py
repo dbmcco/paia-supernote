@@ -1119,3 +1119,51 @@ def test_first_text_line_drops_a_short_line_and_cuts_a_long_one() -> None:
     stem = label[:-1]
     assert long_line.startswith(stem)
     assert long_line[len(stem)] == " "
+
+
+@pytest.mark.asyncio
+async def test_page_reading_answers_from_the_record_for_the_current_ink(tmp_path) -> None:
+    from paia_supernote.page_record import Reading, Record
+
+    organizer_api = _api_module()
+    record = Record(tmp_path / "record.db")
+    record.init_schema()
+    api = organizer_api.OrganizerApi(
+        uploader=_FakeUploader(),
+        snapshot_loader=lambda _name, _bytes: _snapshot(),
+        image_cache=_FakeCache(tmp_path / "page.png"),
+        page_renderer=lambda _snapshot, _page_id: Image.new("RGB", (20, 10), "white"),
+        record=record,
+    )
+
+    assert await api.page_reading("LFW", "page-a") == {"state": "unread"}
+
+    record.append(
+        Reading(
+            page_id="page-a",
+            page_hash="abc",
+            model="glm-5.3-vision",
+            read_at="2026-12-30T12:00:00+00:00",
+            text="hello",
+        )
+    )
+    assert await api.page_reading("LFW", "page-a") == {
+        "state": "read",
+        "text": "hello",
+        "model": "glm-5.3-vision",
+        "read_at": "2026-12-30T12:00:00+00:00",
+    }
+    assert await api.page_reading("LFW", "nope") == {"state": "unknown"}
+
+
+@pytest.mark.asyncio
+async def test_page_reading_says_unavailable_without_a_record(tmp_path) -> None:
+    organizer_api = _api_module()
+    api = organizer_api.OrganizerApi(
+        uploader=_FakeUploader(),
+        snapshot_loader=lambda _name, _bytes: _snapshot(),
+        image_cache=_FakeCache(tmp_path / "page.png"),
+        page_renderer=lambda _snapshot, _page_id: Image.new("RGB", (20, 10), "white"),
+    )
+
+    assert await api.page_reading("LFW", "page-a") == {"state": "unavailable"}
