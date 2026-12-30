@@ -471,6 +471,22 @@ def test_render_index_tapping_a_tile_opens_its_page() -> None:
     assert "if (tapped) await openPageView(tapped);" in html
 
 
+def test_render_index_touch_drags_after_a_long_press_and_the_mouse_at_once() -> None:
+    organizer_ui = _ui_module()
+
+    html = organizer_ui.render_index(notebooks=[{"name": "LFW"}], snapshot=_snapshot_payload())
+
+    assert 'class="page-grip" title="Drag to reorder"' in html
+    assert "event.pointerType === 'touch'" in html
+    assert "function beginTouchDrag" in html
+    assert "TOUCH_HOLD_MS" in html
+    assert "tile.classList.add('lifted')" in html
+    assert "window.addEventListener('pointermove'" in html
+    assert "window.addEventListener('pointerup', endPointerDrag)" in html
+    assert "function autoScrollTick" in html
+    assert "if (touchDragging) event.preventDefault();" in html
+
+
 def test_render_index_tile_menu_opens_the_page_and_the_move_picker() -> None:
     organizer_ui = _ui_module()
 

@@ -183,7 +183,7 @@ def _render_pages(
         tiles.append(
             f"""<article class="page-tile" draggable="true" data-page-id="{escape(str(page_id))}" data-page-width="{int(page.get('image_width') or 0)}" data-page-height="{int(page.get('image_height') or 0)}" data-position="{index + 1}" data-starred="{str(starred).lower()}" data-headings="{heading_count}" data-keywords="{keyword_count}" data-links="{link_count}">
   <div class="page-frame"><img src="{image_src}" alt="Page {page_number}" loading="lazy" decoding="async"></div>
-  <div class="page-meta"><span class="page-number">Page {page_number}</span><span class="page-badges">{badges}</span><button class="page-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Page {page_number} actions" title="Page actions">&#8943;</button><div class="page-menu" role="menu" hidden><button class="open-page" type="button" role="menuitem">Open page</button><button class="move-page" type="button" role="menuitem">Move to another note</button></div></div>
+  <div class="page-meta"><span class="page-grip" title="Drag to reorder" aria-hidden="true"></span><span class="page-number">Page {page_number}</span><span class="page-badges">{badges}</span><button class="page-menu-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Page {page_number} actions" title="Page actions">&#8943;</button><div class="page-menu" role="menu" hidden><button class="open-page" type="button" role="menuitem">Open page</button><button class="move-page" type="button" role="menuitem">Move to another note</button></div></div>
 </article>"""
         )
     return "\n".join(tiles)
@@ -422,9 +422,13 @@ h2 { font-size: 12px; color: var(--ink-3); margin-bottom: 8px; }
 .status.error { color: #b8453a; }
 .status.success { color: #2a7a55; }
 .page-grid { --tile-width: 220px; position: relative; padding: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile-width), 1fr)); gap: 18px 14px; align-items: start; overflow: auto; }
-.page-tile { position: relative; min-width: 0; overflow: visible; cursor: grab; }
+.page-tile { position: relative; min-width: 0; overflow: visible; cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .page-tile:active { cursor: grabbing; }
+.page-grip { width: 10px; height: 15px; flex: none; background-image: radial-gradient(currentColor 1.1px, transparent 1.3px); background-size: 5px 5px; opacity: .5; }
+.page-tile:hover .page-grip { opacity: .9; }
 .page-tile.dragging { opacity: .4; }
+.page-tile.lifted { opacity: .94; z-index: 3; }
+.page-tile.lifted .page-frame { box-shadow: 0 12px 26px rgba(0, 0, 0, .28); }
 .page-frame { position: relative; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--paper); overflow: hidden; box-shadow: 0 1px 2px rgba(17, 22, 28, .05); transition: box-shadow .15s ease, transform .15s ease; }
 .page-tile:hover .page-frame, .page-tile:focus-within .page-frame { box-shadow: var(--shadow); transform: translateY(-1px); }
 .page-frame img { display: block; width: 100%; aspect-ratio: 1404 / 1872; object-fit: contain; opacity: 0; transition: opacity .2s ease; }
@@ -490,6 +494,13 @@ let originalOrder = currentOrder();
 let draggedTile = null;
 let pointerDragging = false;
 let pointerTap = null;
+let touchHold = null;
+let dragPoint = null;
+let dragScroll = null;
+const SCROLL_EDGE = 90;
+const SCROLL_STEP = 16;
+let touchDragging = false;
+const TOUCH_HOLD_MS = 320;
 let movingPage = false;
 let dragStartedDirty = false;
 let dragSlots = [];
@@ -713,7 +724,12 @@ function startDrag(tile) {
 
 function clearDrag() {
   draggedTile?.classList.remove('dragging');
+  draggedTile?.classList.remove('lifted');
   draggedTile = null;
+  touchDragging = false;
+  dragPoint = null;
+  if (dragScroll) cancelAnimationFrame(dragScroll);
+  dragScroll = null;
   dragStartedDirty = false;
   dragSlots = [];
   updatePointerDropTarget(null);
@@ -917,30 +933,88 @@ grid?.addEventListener('dragend', () => {
   updateOrderButtons();
 });
 
+function cancelTouchHold() {
+  if (touchHold?.timer) clearTimeout(touchHold.timer);
+  touchHold = null;
+}
+
+function beginTouchDrag() {
+  if (!touchHold) return;
+  const tile = touchHold.tile;
+  touchHold = null;
+  touchDragging = true;
+  pointerDragging = true;
+  pointerTap = null;
+  startDrag(tile);
+  tile.classList.add('lifted');
+}
+
 grid?.addEventListener('pointerdown', (event) => {
   if (event.button !== 0 || event.target.closest('.page-menu-button, .page-menu, .move-dialog')) return;
   const tile = event.target.closest('.page-tile');
   if (!tile) return;
   event.preventDefault();
+  if (event.pointerType === 'touch') {
+    touchHold = { tile, x: event.clientX, y: event.clientY, timer: setTimeout(beginTouchDrag, TOUCH_HOLD_MS) };
+    event.target.setPointerCapture?.(event.pointerId);
+    return;
+  }
   startDrag(tile);
   pointerDragging = true;
   pointerTap = { x: event.clientX, y: event.clientY, tile };
   event.target.setPointerCapture?.(event.pointerId);
 });
 
-grid?.addEventListener('pointermove', (event) => {
+document.addEventListener('touchmove', (event) => {
+  if (touchDragging) event.preventDefault();
+}, { passive: false });
+
+grid?.addEventListener('contextmenu', (event) => {
+  if (touchHold || touchDragging) event.preventDefault();
+});
+
+function autoScrollTick() {
+  dragScroll = null;
+  if (!pointerDragging || !dragPoint) return;
+  const y = dragPoint.y;
+  let delta = 0;
+  if (y < SCROLL_EDGE) delta = -SCROLL_STEP;
+  else if (y > window.innerHeight - SCROLL_EDGE) delta = SCROLL_STEP;
+  if (!delta) return;
+  const before = window.scrollY;
+  window.scrollBy(0, delta);
+  if (window.scrollY !== before) {
+    dragSlots = [];
+    moveDraggedTile(dragPoint.x, dragPoint.y);
+  }
+  dragScroll = requestAnimationFrame(autoScrollTick);
+}
+
+window.addEventListener('pointermove', (event) => {
+  if (touchHold) {
+    if (Math.hypot(event.clientX - touchHold.x, event.clientY - touchHold.y) > 8) cancelTouchHold();
+    return;
+  }
   if (!pointerDragging) return;
   event.preventDefault();
   if (pointerTap && Math.hypot(event.clientX - pointerTap.x, event.clientY - pointerTap.y) > 6) pointerTap = null;
+  dragPoint = { x: event.clientX, y: event.clientY };
   maybeOpenNotebooksDrawer(event.clientX);
   const target = notebookDropTargetFromPointer(event.clientX, event.clientY);
   updatePointerDropTarget(target);
-  if (target) return;
-  moveDraggedTile(event.clientX, event.clientY);
+  if (!target) moveDraggedTile(event.clientX, event.clientY);
+  if (!dragScroll) dragScroll = requestAnimationFrame(autoScrollTick);
 });
 
 async function endPointerDrag(event) {
+  if (touchHold) {
+    const hold = touchHold;
+    cancelTouchHold();
+    if (event.type === 'pointerup' && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) <= 6) await openPageView(hold.tile);
+    return;
+  }
   if (!pointerDragging) return;
+  touchDragging = false;
   const target = pointerDropTarget || notebookDropTargetFromPointer(event.clientX, event.clientY);
   const tapped = event.type === 'pointerup' && pointerTap ? pointerTap.tile : null;
   pointerTap = null;
@@ -956,8 +1030,8 @@ async function endPointerDrag(event) {
   if (tapped) await openPageView(tapped);
 }
 
-grid?.addEventListener('pointerup', endPointerDrag);
-grid?.addEventListener('pointercancel', endPointerDrag);
+window.addEventListener('pointerup', endPointerDrag);
+window.addEventListener('pointercancel', endPointerDrag);
 
 undoOrder?.addEventListener('click', restoreOriginalOrder);
 applyOrder?.addEventListener('click', applyReorder);
