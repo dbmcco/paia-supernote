@@ -1,0 +1,276 @@
+page	line	image	text	chars	split
+Aberdeen-p04	0	Aberdeen-p04/L00.png	ABSGOEEN PARTNER Integration	28	eval
+Aberdeen-p04	1	Aberdeen-p04/L01.png	o email account	15	eval
+Aberdeen-p04	2	Aberdeen-p04/L02.png	restrictions	12	eval
+Aberdeen-p04	3	Aberdeen-p04/L03.png	o Limited Sharepoint Site	25	eval
+Aberdeen-p04	4	Aberdeen-p04/L04.png	o Notion space access	21	eval
+Aberdeen-p04	5	Aberdeen-p04/L05.png	o Determine access/Restrictions	31	eval
+Aberdeen-p04	6	Aberdeen-p04/L06.png	List of content to review	25	eval
+Aberdeen-p04	7	Aberdeen-p04/L07.png	products / services	19	eval
+Dev-p00	0	Dev-p00/L00.png	I like having 5-10+ Tmux	24	eval
+Dev-p00	1	Dev-p00/L01.png	across different	16	eval
+Dev-p00	2	Dev-p00/L02.png	work efforts. I feel productive	31	eval
+Dev-p00	3	Dev-p00/L03.png	Any, for smaller scoped work	28	eval
+Dev-p00	4	Dev-p00/L04.png	I am much moreso. By Smaller	28	eval
+Dev-p00	5	Dev-p00/L05.png	I think I actually mean	23	eval
+Dev-p00	6	Dev-p00/L06.png	well defined, fixed, procedural	31	eval
+Dev-p00	7	Dev-p00/L07.png	endpoint identified, deliverable	32	eval
+Dev-p00	8	Dev-p00/L08.png	vs. "Building Something	23	eval
+Dev-p00	9	Dev-p00/L09.png	And the problem is: if "building	32	eval
+Dev-p00	10	Dev-p00/L10.png	Something" (eg PAIA) is not well	32	eval
+Dev-p00	11	Dev-p00/L11.png	defined, it consumes a lot of	29	eval
+Dev-p00	12	Dev-p00/L12.png	Space & time and wanders	24	eval
+Dev-p00	13	Dev-p00/L13.png	leading to lack of delivery	27	eval
+Dev-p10	0	Dev-p10/L00.png	Workl qraph	11	train
+Dev-p10	1	Dev-p10/L01.png	in Workk board	14	train
+Dev-p10	2	Dev-p10/L02.png	1. e2e tests? 2	15	train
+Dev-p10	3	Dev-p10/L03.png	what is SAM Searching	21	train
+Dev-p10	4	Dev-p10/L04.png	workgraph acrpss repos → dead task	34	train
+Dev-p10	5	Dev-p10/L05.png	clean up	8	train
+Dev-p10	6	Dev-p10/L06.png	Speedrift improvements	22	train
+Dev-p10	7	Dev-p10/L07.png	Dead code	9	train
+Dev-p10	8	Dev-p10/L08.png	forced use of driff rifts	25	train
+Dev-p10	9	Dev-p10/L09.png	UxRift : forced simplification	30	train
+Dev-p10	10	Dev-p10/L10.png	use of diffusion as design	26	train
+Dev-p10	11	Dev-p10/L11.png	SD → wg → Agency → updates	26	train
+Dev-p19	0	Dev-p19/L00.png	AGENT ACTIONS	13	train
+Dev-p19	1	Dev-p19/L01.png	from → Blog	11	train
+Dev-p19	2	Dev-p19/L02.png	private collection	18	train
+Dev-p19	3	Dev-p19/L03.png	journal	7	train
+Dev-p19	4	Dev-p19/L04.png	gallery	7	train
+Dev-p19	5	Dev-p19/L05.png	letterd	7	train
+Dev-p19	6	Dev-p19/L06.png	company reason → tasks	22	train
+Dev-p19	7	Dev-p19/L07.png	walk → daily	12	train
+Dev-p19	8	Dev-p19/L08.png	triage → briefing / planning	28	train
+Dev-p19	9	Dev-p19/L09.png	intelligence & research	23	train
+Dev-p19	10	Dev-p19/L10.png	personal agent improvements	27	train
+Dev-p19	11	Dev-p19/L11.png	research → business	19	train
+Dev-p19	12	Dev-p19/L12.png	260515	6	train
+Dev-p29	0	Dev-p29/L00.png	My Memory → pt → publish	24	train
+Dev-p29	1	Dev-p29/L01.png	My Discord → [meetings	22	train
+Dev-p29	2	Dev-p29/L02.png	Memory issues	13	train
+Dev-p29	3	Dev-p29/L03.png	Agent / actions	15	train
+Dev-p29	4	Dev-p29/L04.png	Arvery/Sam [equiv] on tasks	27	train
+Dev-p29	5	Dev-p29/L05.png	task mgmt improvement Mtg → langraph	36	train
+Dev-p29	6	Dev-p29/L06.png	Derek → Self healing	20	train
+Dev-p29	7	Dev-p29/L07.png	Fun	3	train
+Dev-p29	8	Dev-p29/L08.png	Musil Analysis	14	train
+Dev-p29	9	Dev-p29/L09.png	Agent freetime blog	19	train
+Dev-p29	10	Dev-p29/L10.png	Niche tensor Reading	20	train
+Dev-p38	0	Dev-p38/L00.png	MARKDOWN VIEWER/Comments	24	train
+Dev-p38	1	Dev-p38/L01.png	Sidebar for seeing stats	24	train
+Dev-p38	2	Dev-p38/L02.png	Work Views	10	train
+Dev-p38	3	Dev-p38/L03.png	TMUX / Herdr switcher (revisit	30	train
+Dev-p38	4	Dev-p38/L04.png	CLI	3	train
+Dev-p38	5	Dev-p38/L05.png	TMUX MANAGER	12	train
+Dev-p38	6	Dev-p38/L06.png	collection TUI	14	train
+Dev-p38	7	Dev-p38/L07.png	EMACS	5	train
+Dev-p46	0	Dev-p46/L00.png	Folio: offline	14	train
+Dev-p46	1	Dev-p46/L01.png	MOBIE	5	train
+Dev-p46	2	Dev-p46/L02.png	Ux fixes (Ul on Mobile	22	train
+Dev-p46	3	Dev-p46/L03.png	FASTER / BETTER SEARCH	22	train
+Dev-p46	4	Dev-p46/L04.png	PAIA	4	train
+Dev-p46	5	Dev-p46/L05.png	IMAGES: better chat adherence	29	train
+Dev-p46	6	Dev-p46/L06.png	Long form tasks + cron	22	train
+Dev-p46	7	Dev-p46/L07.png	Meetings → TBD freetime	23	train
+Dev-p46	8	Dev-p46/L08.png	redux	5	train
+Dev-p46	9	Dev-p46/L09.png	All CLI → verbose	17	train
+Dev-p46	10	Dev-p46/L10.png	Ux overhaul	11	train
+Dev-p46	11	Dev-p46/L11.png	Who uses is" overhaul	21	train
+Dev-p46	12	Dev-p46/L12.png	INRA	4	train
+Dev-p46	13	Dev-p46/L13.png	Pack up	7	train
+Dev-p46	14	Dev-p46/L14.png	Load Bal	8	train
+LFW-p01	0	LFW-p01/L00.png	CAROLINE R&R AGENT	18	train
+LFW-p01	1	LFW-p01/L01.png	Clean up Linear deals	21	train
+LFW-p01	2	LFW-p01/L02.png	Align to Meetings & emails	26	train
+LFW-p01	3	LFW-p01/L03.png	Check / Monitor contracts	25	train
+LFW-p01	4	LFW-p01/L04.png	for partner	11	train
+LFW-p01	5	LFW-p01/L05.png	Track progress on deals	23	train
+LFW-p01	6	LFW-p01/L06.png	eg: prototyping	15	train
+LFW-p01	7	LFW-p01/L07.png	Monitor emails / mtgs	21	train
+LFW-p01	8	LFW-p01/L08.png	Update Linear/Nots / etc	24	train
+LFW-p01	9	LFW-p01/L09.png	from meeting	12	train
+LFW-p01	10	LFW-p01/L10.png	Market/ partner research	24	train
+LFW-p01	11	LFW-p01/L11.png	outreach	8	train
+LFW-p01	12	LFW-p01/L12.png	LFW	3	train
+LFW-p06	0	LFW-p06/L00.png	LFW INTENTS 240716	18	train
+LFW-p06	1	LFW-p06/L01.png	MAKE LFW AN AUTONOMOUS GROWTH ENGINE	36	train
+LFW-p06	2	LFW-p06/L02.png	AN AGENT AUGMENTED COMPANY	26	train
+LFW-p06	3	LFW-p06/L03.png	A PROGRESSIVE, PHASESD, PROTOTYPING PROCESS	43	train
+LFW-p06	4	LFW-p06/L04.png	AN AUTOMATED PARTNER SOURCING CAPABILITY	40	train
+LFW-p06	5	LFW-p06/L05.png	LINKED IN AGENT MODEL	21	train
+LFW-p06	6	LFW-p06/L06.png	A SELF SERVE PARTNER ON BOARDING CAPABILITY	43	train
+LFW-p06	7	LFW-p06/L07.png	A THOUGHT Leader PUBLISHING PIPELINE	36	train
+LFW-p06	8	LFW-p06/L08.png	STAFFED FIN & PM OPS + AGENT SUPPORT	36	train
+LFW-p06	9	LFW-p06/L09.png	TACTIC	6	train
+LFW-p06	10	LFW-p06/L10.png	GROW MORE PARTNERS	18	train
+LFW-p06	11	LFW-p06/L11.png	FIND + SIGN	11	train
+LFW-p06	12	LFW-p06/L12.png	ENABLE + SUPPORT	16	train
+Methods-p01	0	Methods-p01/L00.png	AM Management Methods	21	train
+Methods-p01	1	Methods-p01/L01.png	There are two Aspects of AM	27	train
+Methods-p01	2	Methods-p01/L02.png	1) order taking & Management	28	train
+Methods-p01	3	Methods-p01/L03.png	2) Active Expansion Management	30	train
+Methods-p01	4	Methods-p01/L04.png	Both Need to Scale , yet are different	38	train
+Methods-p01	5	Methods-p01/L05.png	and both come together in a whole	33	train
+Methods-p01	6	Methods-p01/L06.png	account Plan	12	train
+Methods-p01	7	Methods-p01/L07.png	241209	6	train
+Methods-p08	0	Methods-p08/L00.png	Topics of discussion w clients	30	train
+Methods-p08	1	Methods-p08/L01.png	GENERALLY	9	train
+Methods-p08	2	Methods-p08/L02.png	Clinical Data integration	25	train
+Methods-p08	3	Methods-p08/L03.png	Migran Acceleration	19	train
+Methods-p08	4	Methods-p08/L04.png	Care quality related to data integration	40	train
+Methods-p08	5	Methods-p08/L05.png	New predictive Algorithms	25	train
+Methods-p08	6	Methods-p08/L06.png	Study developments	18	train
+Methods-p08	7	Methods-p08/L07.png	GLP-1 pharma Sponshorship/collab	32	train
+Methods-p08	8	Methods-p08/L08.png	AI in legacy date	17	train
+Methods-p08	9	Methods-p08/L09.png	LLM training data	17	train
+Methods-p08	10	Methods-p08/L10.png	Licensing/revenue for training data	35	train
+Methods-p08	11	Methods-p08/L11.png	New feature dev discussions	27	train
+Methods-p08	12	Methods-p08/L12.png	Helpful potential integrations & Interop	40	train
+Methods-p08	13	Methods-p08/L13.png	Cloud read only	15	train
+Methods-p08	14	Methods-p08/L14.png	CMS rule changes — Searc	24	train
+Methods-p08	15	Methods-p08/L15.png	budget vs Archive ~ cloud security	34	train
+Mgmt-p00	0	Mgmt-p00/L00.png	Work IMPACT on INTENT 1	23	train
+Mgmt-p00	1	Mgmt-p00/L01.png	LFW Make LFW Auttonomous For Growth	35	train
+Mgmt-p00	2	Mgmt-p00/L02.png	Promo + networking	18	train
+Mgmt-p00	3	Mgmt-p00/L03.png	NAV MATURE org & RAISE MONEY	28	train
+Mgmt-p00	4	Mgmt-p00/L04.png	prep Budgets → CBER/CDR	23	train
+Mgmt-p00	5	Mgmt-p00/L05.png	VENDOR SELECTIONS : CRO, CDMO	29	train
+Mgmt-p00	6	Mgmt-p00/L06.png	Investor NEWS letter	20	train
+Mgmt-p00	7	Mgmt-p00/L07.png	AI pipe / Or AI	15	train
+Mgmt-p00	8	Mgmt-p00/L08.png	SEI get paying Consulting work	30	train
+Mgmt-p00	9	Mgmt-p00/L09.png	CRAFT OFFERING & website	24	train
+Mgmt-p00	10	Mgmt-p00/L10.png	Syn MAKE COMPANY FUNDABLE + get revenue	39	train
+Mgmt-p00	11	Mgmt-p00/L11.png	Fix MY contract	15	train
+Mgmt-p00	12	Mgmt-p00/L12.png	Security outreach	17	train
+Mgmt-p00	13	Mgmt-p00/L13.png	Buids Growth pro forma	22	train
+Mgmt-p00	14	Mgmt-p00/L14.png	5 Plum PREP & SELL plum	23	train
+Mgmt-p00	15	Mgmt-p00/L15.png	REDO GWU contract	17	train
+Mgmt-p00	16	Mgmt-p00/L16.png	Prep FDA	8	train
+Mgmt-p00	17	Mgmt-p00/L17.png	Find Exit Buyer 6 Concresca Build INDESPENSIBLE RAISE $ Conclave 7 - SAFETY NET 8 - VC STUDIO 9 Cycle Action to Income	118	train
+Navicyte-p00	0	Navicyte-p00/L00.png	NAV INTENT 260714	17	eval
+Navicyte-p00	1	Navicyte-p00/L01.png	RAISE $39h to GET to CT 1A	26	eval
+Navicyte-p00	2	Navicyte-p00/L02.png	PREP org For INVESTMENT & Growth	32	eval
+Navicyte-p00	3	Navicyte-p00/L03.png	TRACKING	8	eval
+Navicyte-p00	4	Navicyte-p00/L04.png	PATHWAY DECISIONS ~ $ RAISE	27	eval
+Navicyte-p00	5	Navicyte-p00/L05.png	Population DECISION	19	eval
+Navicyte-p00	6	Navicyte-p00/L06.png	GANTT FOR ANTHONY	17	eval
+Navicyte-p00	7	Navicyte-p00/L07.png	IND / FDA PIPELINE	18	eval
+Navicyte-p00	8	Navicyte-p00/L08.png	TPP MODEL RESULT Structure LAB BUDGET By MONTH	46	eval
+Navicyte-p06	0	Navicyte-p06/L00.png	Company Work Surfaces	21	train
+Navicyte-p06	1	Navicyte-p06/L01.png	G Suite — documents	19	train
+Navicyte-p06	2	Navicyte-p06/L02.png	Zulip — comms	13	train
+Navicyte-p06	3	Navicyte-p06/L03.png	Twenty CRM	10	train
+Navicyte-p06	4	Navicyte-p06/L04.png	GitHub — code	13	train
+Navicyte-p06	5	Navicyte-p06/L05.png	Plane / Affine — work / tasks Notion MIRO	41	train
+Product-p01	0	Product-p01/L00.png	Product Ideas For In-Account Growth	35	train
+Product-p01	1	Product-p01/L01.png	to grow in-account, beyond	26	train
+Product-p01	2	Product-p01/L02.png	getting more retirements" and	29	train
+Product-p01	3	Product-p01/L03.png	to get to give us competitior	29	train
+Product-p01	4	Product-p01/L04.png	Archiving (BJC) and live (Smart	31	train
+Product-p01	5	Product-p01/L05.png	we need other up-Sell products	30	train
+Product-p01	6	Product-p01/L06.png	1. whole archive dashboards	27	train
+Product-p01	7	Product-p01/L07.png	2. Archive policy Manager	25	train
+Product-p01	8	Product-p01/L08.png	3. cross-client bench mark (TBD	31	train
+Product-p01	9	Product-p01/L09.png	4. post Acquisition performance (eg. clinical	45	train
+Product-p01	10	Product-p01/L10.png	5. M&A "Value" predictor	24	train
+Product-p01	11	Product-p01/L11.png	241208	6	train
+Product-p05	0	Product-p05/L00.png	The DATA policy manual, DATA	28	eval
+Product-p05	1	Product-p05/L01.png	Dictionary & DATA inventory all exist	37	eval
+Product-p05	2	Product-p05/L02.png	in the same space. Thus, we	27	eval
+Product-p05	3	Product-p05/L03.png	have all the information about	30	eval
+Product-p05	4	Product-p05/L04.png	each Data set i na common	25	eval
+Product-p05	5	Product-p05/L05.png	table for management	20	eval
+Product-p05	6	Product-p05/L06.png	Set Name	8	eval
+Product-p05	7	Product-p05/L07.png	Client	6	eval
+Product-p05	8	Product-p05/L08.png	Dates of Use	12	eval
+Product-p05	9	Product-p05/L09.png	Date of Archive Descriptions	28	eval
+Product-p05	10	Product-p05/L10.png	of content labels	17	eval
+Product-p05	11	Product-p05/L11.png	Rettention rubric (what is this	31	eval
+PwC-p00	0	PwC-p00/L00.png	Project: PWC Project Partnership	32	train
+PwC-p00	1	PwC-p00/L01.png	Purpose and Success Criteria	28	train
+PwC-p00	2	PwC-p00/L02.png	Key Schedule and Milestones	27	train
+PwC-p00	3	PwC-p00/L03.png	Key Participants	16	train
+Quick-p00	0	Quick-p00/L00.png	COLLAB VS NARROW VS	19	train
+Quick-p00	1	Quick-p00/L01.png	I don't know what to do, or how I know	38	train
+Quick-p00	2	Quick-p00/L02.png	when it's done, but I "need" to do it	37	train
+Quick-p00	3	Quick-p00/L03.png	Single user gen ai | discovery	30	train
+Quick-p00	4	Quick-p00/L04.png	WE" Don't know what to do, or when it's	39	train
+Quick-p00	5	Quick-p00/L05.png	done, but we "need" to do	25	train
+Quick-p00	6	Quick-p00/L06.png	Multi-single user gen ai	24	train
+Quick-p00	7	Quick-p00/L07.png	Collabs now is about Requiring	30	train
+Quick-p07	0	Quick-p07/L00.png	How - to Guides	15	eval
+Quick-p07	1	Quick-p07/L01.png	Design an expert agent, and why	31	eval
+Quick-p07	2	Quick-p07/L02.png	How assign subagents intentionally	34	eval
+Quick-p07	3	Quick-p07/L03.png	How to design & use a fleet	27	eval
+Quick-p07	4	Quick-p07/L04.png	How & why to use a sequence of prompts	38	eval
+Quick-p07	5	Quick-p07/L05.png	Context poisons, what it is & How to audit IT	45	eval
+Quick-p07	6	Quick-p07/L06.png	Around the expertise fallacy	28	eval
+Quick-p07	7	Quick-p07/L07.png	How & why to add structure to agents with hooks	47	eval
+Quick-p07	8	Quick-p07/L08.png	How & why to use structured output	34	eval
+Quick-p07	9	Quick-p07/L09.png	How to craft a custom API/MCP for Controlling Messy	51	eval
+Quick-p07	10	Quick-p07/L10.png	Agents	6	eval
+Quick-p07	11	Quick-p07/L11.png	My Business Approaches	22	eval
+Quick-p07	12	Quick-p07/L12.png	How to solve a complex problem	30	eval
+Quick-p13	0	Quick-p13/L00.png	EARN	4	train
+Quick-p13	1	Quick-p13/L01.png	CREDIT AGAINST MINIMUMS	23	train
+Quick-p13	2	Quick-p13/L02.png	DONT ALWAYS FOLLOW UP ON LATE FEES	34	train
+Quick-p13	3	Quick-p13/L03.png	ARGUE -> WHAT CONSTITUteS a SALE	32	train
+Quick-p13	4	Quick-p13/L04.png	HE SAYS THE MASK SALE NOT THE $1.03	35	train
+Quick-p13	5	Quick-p13/L05.png	Exhaustive" —> if we sold it	28	train
+Quick-p13	6	Quick-p13/L06.png	TO EDDIE, GWU ONLY gets tje $1.03	33	train
+Quick-p13	7	Quick-p13/L07.png	NOT THE $3.15	13	train
+Quick-p13	8	Quick-p13/L08.png	PATENT DOES NOT COUNT TO MILESTONES	35	train
+Quick-p13	9	Quick-p13/L09.png	0025% equity added for	22	train
+Quick-p13	10	Quick-p13/L10.png	20k in Arrerar Away	19	train
+Quick-p13	11	Quick-p13/L11.png	PAyrny@gwu.edu	14	train
+Synth-p00	0	Synth-p00/L00.png	Syntha Gaps 251116	18	train
+Synth-p00	1	Synth-p00/L01.png	Clear & specific business model	31	train
+Synth-p00	2	Synth-p00/L02.png	Client defined Value Statement	30	train
+Synth-p00	3	Synth-p00/L03.png	Buyable product Set	19	train
+Synth-p00	4	Synth-p00/L04.png	we don't know what a customer	29	train
+Synth-p00	5	Synth-p00/L05.png	will buy, what they Value or	28	train
+Synth-p00	6	Synth-p00/L06.png	what we would Sell them	23	train
+Synth-p00	7	Synth-p00/L07.png	license molecules we develop	28	train
+Synth-p00	8	Synth-p00/L08.png	license (SAAS) & integrate platform	35	train
+Synth-p00	9	Synth-p00/L09.png	Contracted validation services	30	train
+Synth-p14	0	Synth-p14/L00.png	Syn priorities 260523	21	train
+Synth-p14	1	Synth-p14/L01.png	1. out reach	12	train
+Synth-p14	2	Synth-p14/L02.png	tracking + expansion	20	train
+Synth-p14	3	Synth-p14/L03.png	2. Demu w/Logan	15	train
+Synth-p14	4	Synth-p14/L04.png	Agent product	13	train
+Synth-p14	5	Synth-p14/L05.png	3. JnJ + Validatiom Studies	27	train
+Synth-p14	6	Synth-p14/L06.png	4. Al org scale	15	train
+Synth-p14	7	Synth-p14/L07.png	5. DARPA tracking + flow through	32	train
+Synth-p14	8	Synth-p14/L08.png	6. Wolfmn contract	18	train
+Synth-p14	9	Synth-p14/L09.png	7. Determe "Agentic" Model	26	train
+Synth-p14	10	Synth-p14/L10.png	MAY l8th - logan defense	24	train
+Technology-p01	0	Technology-p01/L00.png	PREDICTION MODELS TO CONSIDER	29	train
+Technology-p01	1	Technology-p01/L01.png	Models to	9	train
+Technology-p01	2	Technology-p01/L02.png	HOME HEALTH/HOSPITAL	20	train
+Technology-p01	3	Technology-p01/L03.png	UTI	3	train
+Technology-p01	4	Technology-p01/L04.png	MED ADHERENCE	13	train
+Technology-p01	5	Technology-p01/L05.png	FALLS	5	train
+Technology-p01	6	Technology-p01/L06.png	SEPSIS	6	train
+Technology-p01	7	Technology-p01/L07.png	CARDIOLOGY	10	train
+Technology-p01	8	Technology-p01/L08.png	Readmission risk	16	train
+Technology-p01	9	Technology-p01/L09.png	Cardio myopathy	15	train
+Technology-p01	10	Technology-p01/L10.png	Cardio vascular disease for diatetes pt	39	train
+Technology-p01	11	Technology-p01/L11.png	FINANCE	7	train
+Technology-p01	12	Technology-p01/L12.png	Claims denial	13	train
+Technology-p01	13	Technology-p01/L13.png	prior Auth denial	17	train
+Technology-p01	14	Technology-p01/L14.png	pharmacology	12	train
+Technology-p01	15	Technology-p01/L15.png	Prescription Errors	19	train
+Technology-p01	16	Technology-p01/L16.png	CASCAING EVENT	14	train
+Technology-p04	0	Technology-p04/L00.png	PATH planning to graph use cases	32	eval
+Technology-p04	1	Technology-p04/L01.png	Since I'm pushing graph far	27	eval
+Technology-p04	2	Technology-p04/L02.png	Advanced walk, I need to	24	eval
+Technology-p04	3	Technology-p04/L03.png	use examples to show trends	27	eval
+Technology-p04	4	Technology-p04/L04.png	Chat via LLM	12	eval
+Technology-p04	5	Technology-p04/L05.png	JSON App creation	17	eval
+Technology-p04	6	Technology-p04/L06.png	BI TOOL use → API	17	eval
+Technology-p04	7	Technology-p04/L07.png	What else	9	eval
+Technology-p04	8	Technology-p04/L08.png	DATA Library	12	eval
+Technology-p04	9	Technology-p04/L09.png	Legacy link & Lomgview	22	eval
+Technology-p04	10	Technology-p04/L10.png	0 research law to use	21	eval
+Technology-p04	11	Technology-p04/L11.png	graph w/ tools	14	eval
