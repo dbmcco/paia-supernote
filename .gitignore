@@ -24,3 +24,5 @@ eval-corpus/
 uv.lock.bak*
 
 .record-wake-stop
+
+.venv-htr/

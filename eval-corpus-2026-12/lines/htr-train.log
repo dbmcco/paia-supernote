@@ -1,0 +1,31 @@
+train 207 lines, eval 68 lines, device mps
+Loading weights:   0%|          | 0/478 [00:00<?, ?it/s]Loading weights: 100%|██████████| 478/478 [00:00<00:00, 8204.03it/s]
+[transformers] [1mVisionEncoderDecoderModel LOAD REPORT[0m from: microsoft/trocr-base-handwritten
+Key                         | Status  | 
+----------------------------+---------+-
+encoder.pooler.dense.bias   | MISSING | 
+encoder.pooler.dense.weight | MISSING | 
+
+Notes:
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+epoch 0 (zero-shot): line CER 32.58% | page WER 55.71%
+epoch  1: loss 0.670 | line CER 33.88% | page WER 55.29% | 25.5s
+epoch  2: loss 0.406 | line CER 35.90% | page WER 56.23% | 25.5s
+epoch  3: loss 0.275 | line CER 32.17% | page WER 53.42% | 27.3s *best
+epoch  4: loss 0.186 | line CER 30.41% | page WER 54.03% | 28.3s *best
+epoch  5: loss 0.134 | line CER 30.42% | page WER 52.60% | 30.1s
+epoch  6: loss 0.092 | line CER 32.00% | page WER 50.83% | 30.1s
+epoch  7: loss 0.061 | line CER 30.17% | page WER 55.22% | 34.0s *best
+epoch  8: loss 0.043 | line CER 28.45% | page WER 50.28% | 31.9s *best
+epoch  9: loss 0.033 | line CER 29.13% | page WER 49.71% | 55.5s
+epoch 10: loss 0.020 | line CER 28.22% | page WER 51.43% | 26.8s *best
+epoch 11: loss 0.015 | line CER 29.37% | page WER 51.44% | 26.7s
+epoch 12: loss 0.012 | line CER 28.70% | page WER 51.73% | 29.6s
+Writing model shards:   0%|          | 0/1 [00:00<?, ?it/s]Writing model shards: 100%|██████████| 1/1 [00:05<00:00,  5.04s/it]Writing model shards: 100%|██████████| 1/1 [00:05<00:00,  5.04s/it]
+best epoch 10: line CER 28.22% | page WER 51.43%
+  Aberdeen-p04: page WER 52.0%
+  Dev-p00: page WER 49.2%
+  Navicyte-p00: page WER 57.1%
+  Product-p05: page WER 43.8%
+  Quick-p07: page WER 55.4%
+  Technology-p04: page WER 51.1%
