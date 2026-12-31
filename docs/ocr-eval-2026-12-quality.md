@@ -68,3 +68,16 @@ hurt; mixing kinds (a list, a how-to page, a prose page) is as good as three
 best and a hair better on content WER. On 24 pages the run-to-run spread is
 about ±1 point, so 2 vs 3 is not a real difference. Examples are selected
 per target by leaving the target out.
+
+## Vision System One models — tested 31 Dec
+
+- **djev** (vision, noul/choice only, ~0.35 s/call): with the page image it picked
+  the lower-WER of two drafts on 7/8 pages first pass; over all 24 pages picking
+  between muse-fs3 and deepseek-4.1-flash-fs2 gave mean WER 25.67-25.89% (two
+  runs; muse-fs3 alone 26.55%, deepseek 27.42%). A 3-way pick adding
+  glm-5.4-fewshot gave 25.88% - no better. Raw: raw/djev-pick-muse-fs3+deepseek-fs2/.
+- **clairic-flash** (systemone_extract "fields"): not a transcriber. A full-page
+  "transcription" field returned only the page title (WER 91-99% on 3 pages).
+- **clef-flash**: max_request_bytes 128 KB - a full-page PNG in base64 exceeds it.
+- Verdict: System One helps only as a cheap selector/gate (sub-1-point WER gain);
+  it cannot read the page and is not a handwriting model.

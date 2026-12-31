@@ -1,0 +1,7 @@
+{
+  "model": "djev",
+  "choice": "B",
+  "confidence": 0.5055564245802278,
+  "wer": 0.4681,
+  "text": "Repo clean up\nWork graph in Work bowl\n1. e2e tests ?\n2. what is SAM searching?\n\nworkgraph across reps -> dead task\nclean up\n\nSpeed up improvements:\nDead code\nforced use of diff tests\nUX/UI : forced simplification\n\u21b3 use of diagram as design?\nSD -> wg -> Agency -> updates\n\u2606 DEV"
+}

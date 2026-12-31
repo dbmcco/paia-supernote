@@ -1,0 +1,7 @@
+{
+  "model": "djev",
+  "choice": "A",
+  "confidence": 0.9398399777370712,
+  "wer": 0.3158,
+  "text": "P1 EXTENSIONS & CLI\nP1\n. MARKDOWN VIEWER/COMMENTS\n- SIDEBAR for Seeing Stats\n. WORK VIEWS (?)\n. TMUX/HENR SWITCHER (Revisit)\n___\n. CLI\nTMUX MANAGER\nCOLLECTOR TUI\nEMACS ?"
+}

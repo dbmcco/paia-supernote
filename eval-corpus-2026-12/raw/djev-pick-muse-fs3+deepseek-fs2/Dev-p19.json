@@ -1,0 +1,7 @@
+{
+  "model": "djev",
+  "choice": "B",
+  "confidence": 0.486409395037551,
+  "wer": 0.4,
+  "text": "AGENT /ACTIONS\n/ freedom -> Blog\n/ private collection\n\u21b3 Journal\n\u21b3 gallery\n\u21b3 Letters\n/ companion reason -> [illegible]\n/ walk -> daily\n/ triage -> Briefing / planning\n/ intelligence & research\n/ personal agent improvements\n/ research -> business\n\u2606 DEV\n240815"
+}
