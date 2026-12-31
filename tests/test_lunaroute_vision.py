@@ -115,6 +115,25 @@ def test_lunaroute_env_overrides(monkeypatch: pytest.MonkeyPatch, tmp_path) -> N
     assert config["lunaroute_vision_model"] == "other-vision"
 
 
+def test_lunaroute_fewshot_can_be_turned_off(
+    fake_http: type[_FakeAsyncClient], gateway_key
+) -> None:
+    reader = _reader(lunaroute_fewshot=False)
+    asyncio.run(reader._transcribe_page(_tiny_image()))
+    payload = fake_http.last_request["json"]
+    assert len(payload["messages"]) == 1
+    content = payload["messages"][0]["content"]
+    assert content[0]["type"] == "image_url"
+    assert content[1] == {"type": "text", "text": TRANSCRIPTION_PROMPT}
+    assert payload["reasoning_effort"] == "none"
+
+
+def test_lunaroute_fewshot_env_rollback(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("SUPERNOTE_LUNAROUTE_FEWSHOT", "0")
+    config = load_config(config_path=tmp_path / "absent")
+    assert config["lunaroute_fewshot"] is False
+
+
 # --- Gateway token resolution ------------------------------------------------
 
 
@@ -161,13 +180,19 @@ def test_transcribe_page_lunaroute_request_shape(
     assert "localhost:11434" not in request["url"]
     assert request["headers"]["Authorization"] == "Bearer test-gateway-token"
     payload = request["json"]
-    assert payload["model"] == DEFAULT_LUNAROUTE_VISION_MODEL
+    assert payload["model"] == DEFAULT_LUNAROUTE_VISION_MODEL == "muse-spark-open"
     assert payload["max_tokens"] == 2048
     assert payload["temperature"] == 0
-    content = payload["messages"][0]["content"]
-    assert content[0]["type"] == "image_url"
-    assert content[0]["image_url"]["url"].startswith("data:image/png;base64,")
-    assert content[1] == {"type": "text", "text": TRANSCRIPTION_PROMPT}
+    assert payload["reasoning_effort"] == "none"
+    messages = payload["messages"]
+    assert [m["role"] for m in messages] == ["user", "assistant"] * 3 + ["user"]
+    first = messages[0]["content"]
+    assert first[0] == {"type": "text", "text": TRANSCRIPTION_PROMPT}
+    assert first[1]["image_url"]["url"].startswith("data:image/png;base64,")
+    assert messages[1]["content"].strip()
+    target = messages[-1]["content"]
+    assert target[0]["type"] == "text"
+    assert target[1]["image_url"]["url"].startswith("data:image/png;base64,")
 
 
 def test_transcribe_page_lunaroute_is_a_single_call(

@@ -58,7 +58,7 @@ LUNA_MODEL = "openai/gpt-5.6-luna"
 GLM_BASE_URL_DEFAULT = os.environ.get(
     "GLM_BASE_URL", "http://127.0.0.1:8792/p/lunaroute/v1")
 GLM_MODEL = os.environ.get("GLM_MODEL", "glm-5.3-vision")
-ENGINES = ("local", "luna", "glm")
+ENGINES = ("local", "luna", "glm", "reader")
 
 RETRIES = 2  # retries per engine per page (3 attempts total)
 RETRY_BACKOFF_S = (2.0, 8.0)
@@ -205,8 +205,25 @@ def _cached(engine: str, page: Page, pages_dir: Path) -> str | None:
 
 
 def _model_name(engine: str) -> str:
+    if engine == "reader":
+        from paia_supernote.reader import DEFAULT_LUNAROUTE_VISION_MODEL
+        return DEFAULT_LUNAROUTE_VISION_MODEL
     return {"local": LOCAL_MODEL, "luna": LUNA_MODEL, "glm": GLM_MODEL}.get(
         engine, engine)
+
+
+def _reader_body(png: Path) -> dict:
+    """The wired reader payload: three corrected example pages, then the target."""
+    from paia_supernote.ocr_fewshot import fewshot_messages
+    b64 = base64.b64encode(png.read_bytes()).decode()
+    return {
+        "model": _model_name("reader"),
+        "messages": fewshot_messages(b64, TRANSCRIPTION_PROMPT),
+        "temperature": 0,
+        "max_tokens": 2048,
+        "stream": False,
+        "reasoning_effort": "none",
+    }
 
 
 def _store(engine: str, page: Page, pages_dir: Path, text: str,
@@ -293,6 +310,13 @@ def _endpoint(engine: str) -> tuple[str, dict, dict[str, str]]:
         if not api_key:
             raise SystemExit("glm engine requires LUNAROUTE_API_KEY")
         return (GLM_BASE_URL_DEFAULT + "/chat/completions", _glm_body,
+                {"Authorization": f"Bearer {api_key}"})
+    if engine == "reader":
+        from paia_supernote.reader import _lunaroute_gateway_key
+        api_key = _lunaroute_gateway_key()
+        if not api_key:
+            raise SystemExit("reader engine requires LUNAROUTE_API_KEY")
+        return (GLM_BASE_URL_DEFAULT + "/chat/completions", _reader_body,
                 {"Authorization": f"Bearer {api_key}"})
     if engine != "luna":
         raise SystemExit(f"unknown engine: {engine}")

@@ -77,7 +77,8 @@ class TestLoadConfig:
         assert config["state_db_path"].endswith("supernote-state.db")
         assert config["vision_backend"] == "lunaroute"  # gateway default since 2026-10-28
         assert config["ollama_model"] == "qwen3-vl:8b"  # rollback backend intact
-        assert config["lunaroute_vision_model"] == "glm-5.3-vision"
+        assert config["lunaroute_vision_model"] == "muse-spark-open"  # 3-shot reader since 2026-12-31
+        assert config["lunaroute_fewshot"] is True
         assert config["rewrite_backend"] == "zai"
         assert config["zai_api_key"] is None
         assert config["zai_vision_model"] == "qwen3-vl:8b"

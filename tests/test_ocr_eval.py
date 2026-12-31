@@ -195,3 +195,10 @@ def test_glm_engine_posts_to_the_lunaroute_gateway(monkeypatch):
     assert body["model"] == "glm-5.3-vision"
     kinds = [part["type"] for part in body["messages"][0]["content"]]
     assert kinds == ["image_url", "text"]
+
+def test_reader_engine_is_the_wired_fewshot_reader():
+    assert ocr_eval._model_name("reader") == "muse-spark-open"
+    body = ocr_eval._reader_body(Path("eval-corpus/Quick-p00.png"))
+    assert body["model"] == "muse-spark-open"
+    assert body["reasoning_effort"] == "none"
+    assert [m["role"] for m in body["messages"]] == ["user", "assistant"] * 3 + ["user"]

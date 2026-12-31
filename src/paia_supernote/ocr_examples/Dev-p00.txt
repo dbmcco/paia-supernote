@@ -1,0 +1,4 @@
+I like having 5-10+ Tmux across different work efforts. I feel productive.
+Any, for smaller scoped work, I am much moreso. By Smaller,
+I think I actually mean "well defined, fixed, procedural, endpoint identified, deliverable vs. "Building Something""
+And the problem is: if "building Something" (eg PAIA) is not well defined, it consumes a lot of Space & time and wanders, leading to lack of delivery.

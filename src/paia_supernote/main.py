@@ -75,6 +75,9 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "ollama_url": "http://localhost:11434",
     "lunaroute_url": DEFAULT_LUNAROUTE_VISION_BASE_URL,
     "lunaroute_vision_model": DEFAULT_LUNAROUTE_VISION_MODEL,
+    # 31 Dec 2026: the reader sends the three corrected example pages as
+    # few-shot turns (docs/ocr-eval-2026-12-quality.md). Rollback: false.
+    "lunaroute_fewshot": True,
     "zai_api_key": None,
     "zai_base_url": default_zai_base_url(),
     "zai_vision_model": default_zai_vision_model(),
@@ -140,6 +143,7 @@ def load_config(config_path: Path | None = None) -> Dict[str, Any]:
                 "ollama_url",
                 "lunaroute_url",
                 "lunaroute_vision_model",
+                "lunaroute_fewshot",
                 "zai_api_key",
                 "zai_base_url",
                 "zai_vision_model",
@@ -195,6 +199,8 @@ def load_config(config_path: Path | None = None) -> Dict[str, Any]:
         config["lunaroute_url"] = env_lunaroute_url
     if env_lunaroute_model := os.environ.get("SUPERNOTE_LUNAROUTE_VISION_MODEL"):
         config["lunaroute_vision_model"] = env_lunaroute_model
+    if (env_fewshot := os.environ.get("SUPERNOTE_LUNAROUTE_FEWSHOT")) is not None:
+        config["lunaroute_fewshot"] = env_fewshot.strip().lower() not in ("0", "false", "no", "off")
     if env_rewrite_backend := os.environ.get("SUPERNOTE_REWRITE_BACKEND"):
         config["rewrite_backend"] = env_rewrite_backend
     if env_ollama_model := os.environ.get("SUPERNOTE_OLLAMA_MODEL"):

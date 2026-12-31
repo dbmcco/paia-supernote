@@ -37,6 +37,7 @@ from .ocr_contract import (
     escalate_if_needed,
     needs_escalation,
 )
+from .ocr_fewshot import fewshot_messages
 
 SNAPSHOT_DIR = Path.home() / ".paia" / "supernote" / "snapshots"
 
@@ -64,7 +65,7 @@ DEFAULT_OCR_ESCALATION_MODEL = "openai/gpt-5.6-luna"
 # The gateway token's documented home for agent processes is
 # ~/.paia/model-gateway.env (values are never logged).
 DEFAULT_LUNAROUTE_VISION_BASE_URL = "http://127.0.0.1:8792/p/lunaroute/v1"
-DEFAULT_LUNAROUTE_VISION_MODEL = "glm-5.3-vision"
+DEFAULT_LUNAROUTE_VISION_MODEL = "muse-spark-open"
 
 
 def _lunaroute_gateway_key() -> Optional[str]:
@@ -125,6 +126,7 @@ def build_reader(config: dict) -> "SupernoteReader":
         zai_text_model=config["zai_text_model"],
         lunaroute_url=config.get("lunaroute_url"),
         lunaroute_vision_model=config.get("lunaroute_vision_model"),
+        lunaroute_fewshot=config.get("lunaroute_fewshot", True),
     )
 
 
@@ -145,6 +147,7 @@ class SupernoteReader:
         zai_retry_base_delay: float = 60.0,
         lunaroute_url: str | None = None,
         lunaroute_vision_model: str | None = None,
+        lunaroute_fewshot: bool = True,
         ocr_escalation_base_url: str | None = None,
         ocr_escalation_model: str | None = None,
     ):
@@ -169,6 +172,7 @@ class SupernoteReader:
             or os.environ.get("SUPERNOTE_LUNAROUTE_URL")
             or DEFAULT_LUNAROUTE_VISION_BASE_URL
         ).rstrip("/")
+        self.lunaroute_fewshot = bool(lunaroute_fewshot)
         self.lunaroute_vision_model = (
             lunaroute_vision_model
             or os.environ.get("SUPERNOTE_LUNAROUTE_VISION_MODEL")
@@ -583,9 +587,10 @@ class SupernoteReader:
                 "lunaroute OCR requires LUNAROUTE_API_KEY (env or "
                 "~/.paia/model-gateway.env)"
             )
-        payload = {
-            "model": self.lunaroute_vision_model,
-            "messages": [
+        if self.lunaroute_fewshot:
+            messages = fewshot_messages(img_b64, TRANSCRIPTION_PROMPT)
+        else:
+            messages = [
                 {
                     "role": "user",
                     "content": [
@@ -596,10 +601,16 @@ class SupernoteReader:
                         {"type": "text", "text": TRANSCRIPTION_PROMPT},
                     ],
                 }
-            ],
+            ]
+        payload = {
+            "model": self.lunaroute_vision_model,
+            "messages": messages,
             "temperature": 0,
             "max_tokens": 2048,
             "stream": False,
+            # glm-5.4 / muse / deepseek reason by default and burn max_tokens in
+            # reasoning with empty content; "none" reads the page directly.
+            "reasoning_effort": "none",
         }
         async with httpx.AsyncClient() as client:
             response = await client.post(
