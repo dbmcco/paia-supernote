@@ -1,0 +1,9 @@
+Pl. MARKDOWN VIEwEN/ conFENTS
+- SNEBAN fer Suey Staks
+. WORLC VIEWS (?)
+. TMUX / HENR Switchen (reulit)
+---
+. CLI VIEwEN/ conFENTS
+TMUX MANAGFn
+collecta TUI
+EMACS ?

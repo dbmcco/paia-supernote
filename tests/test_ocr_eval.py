@@ -175,3 +175,23 @@ class TestBuildReport:
         report = ocr_eval.build_report([page], rows, stats, gate, ["local"])
         assert "ERROR" in report
         assert "ConnectError" in report
+
+
+# engines ------------------------------------------------------------------
+
+
+def test_glm_engine_names_the_readers_default_model():
+    assert ocr_eval._model_name("glm") == "glm-5.3-vision"
+    assert ocr_eval._model_name("local") == "qwen3-vl:8b"
+    assert ocr_eval._model_name("luna") == "openai/gpt-5.6-luna"
+
+
+def test_glm_engine_posts_to_the_lunaroute_gateway(monkeypatch):
+    monkeypatch.setenv("LUNAROUTE_API_KEY", "test-token")
+    url, body_builder, headers = ocr_eval._endpoint("glm")
+    assert url.endswith("/p/lunaroute/v1/chat/completions")
+    assert headers == {"Authorization": "Bearer test-token"}
+    body = body_builder(Path("eval-corpus/Quick-p00.png"))
+    assert body["model"] == "glm-5.3-vision"
+    kinds = [part["type"] for part in body["messages"][0]["content"]]
+    assert kinds == ["image_url", "text"]

@@ -1,0 +1,16 @@
+PREDICTION MODELS TO CONFIRM
+Models to
+HOME HEALTH/HOSPITAL
+UTI
+MFA ADHERENCE
+FALLS
+SEPSIS
+CARDIOLOGY
+Readmission risk
+Cardio myopathy
+Cardio vascular disease
+Heart disease pt
+FINANCE
+Claims denial prior Auth denial
+pharmacology
+Prescription Errors CASCAING EVENT

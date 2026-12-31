@@ -1,0 +1,12 @@
+How - to Guides
+Design an efficient agent, and why I assign subagents intelligently
+How to design a fleet
+How why to use a service of prompt
+Context passion, that it is How to audit IT
+Around the enterprise facility
+How to add structure to agents with hooks
+How to use structured output
+How to craft a custom API/MCP for Controlling Messy Agents
+---
+My Business Approach is
+How to solve a complex problem

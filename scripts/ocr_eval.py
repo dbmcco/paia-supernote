@@ -53,6 +53,12 @@ LOCAL_MODEL = "qwen3-vl:8b"
 LUNA_BASE_URL_DEFAULT = os.environ.get(
     "LUNA_BASE_URL", "https://api.atlascloud.ai/v1")
 LUNA_MODEL = "openai/gpt-5.6-luna"
+# The reader's default vision backend since 2026-10-28: the paia model-gateway
+# (lunaroute surface). Same request shape as reader._transcribe_page_lunaroute.
+GLM_BASE_URL_DEFAULT = os.environ.get(
+    "GLM_BASE_URL", "http://127.0.0.1:8792/p/lunaroute/v1")
+GLM_MODEL = os.environ.get("GLM_MODEL", "glm-5.3-vision")
+ENGINES = ("local", "luna", "glm")
 
 RETRIES = 2  # retries per engine per page (3 attempts total)
 RETRY_BACKOFF_S = (2.0, 8.0)
@@ -198,6 +204,11 @@ def _cached(engine: str, page: Page, pages_dir: Path) -> str | None:
     return text if isinstance(text, str) else None
 
 
+def _model_name(engine: str) -> str:
+    return {"local": LOCAL_MODEL, "luna": LUNA_MODEL, "glm": GLM_MODEL}.get(
+        engine, engine)
+
+
 def _store(engine: str, page: Page, pages_dir: Path, text: str,
            elapsed_s: float) -> None:
     cache = pages_dir / "raw" / engine / f"{page.name}.json"
@@ -205,7 +216,7 @@ def _store(engine: str, page: Page, pages_dir: Path, text: str,
     cache.write_text(json.dumps({
         "prompt_hash": _prompt_hash(),
         "engine": engine,
-        "model": LOCAL_MODEL if engine == "local" else LUNA_MODEL,
+        "model": _model_name(engine),
         "text": text,
         "elapsed_s": round(elapsed_s, 2),
     }, indent=2))
@@ -254,10 +265,37 @@ def _luna_body(png: Path) -> dict:
     }
 
 
+def _glm_body(png: Path) -> dict:
+    return {
+        "model": GLM_MODEL,
+        "messages": [{
+            "role": "user",
+            "content": [
+                {"type": "image_url",
+                 "image_url": {"url": _data_url(png)}},
+                {"type": "text", "text": TRANSCRIPTION_PROMPT},
+            ],
+        }],
+        "temperature": 0,
+        "max_tokens": 2048,
+        "stream": False,
+    }
+
+
 def _endpoint(engine: str) -> tuple[str, dict, dict[str, str]]:
     """Returns (url, request_body_builder, headers) for the engine."""
     if engine == "local":
         return "http://127.0.0.1:11434/api/chat", _local_body, {}
+    if engine == "glm":
+        from paia_supernote.reader import _lunaroute_gateway_key
+
+        api_key = _lunaroute_gateway_key()
+        if not api_key:
+            raise SystemExit("glm engine requires LUNAROUTE_API_KEY")
+        return (GLM_BASE_URL_DEFAULT + "/chat/completions", _glm_body,
+                {"Authorization": f"Bearer {api_key}"})
+    if engine != "luna":
+        raise SystemExit(f"unknown engine: {engine}")
     api_key = (os.environ.get("ATLASCLOUD_API_KEY")
                or os.environ.get("GROK_AURORA_ATLASCLOUD_API_KEY", ""))
     if not api_key:
@@ -348,7 +386,7 @@ def build_report(pages: list[Page], rows: dict[str, dict[str, dict]],
                  stats: dict[str, EngineStats], gate: GateResult | None,
                  engines: list[str]) -> str:
     lines: list[str] = []
-    lines.append("# Supernote OCR gate eval - local qwen3-vl:8b vs gpt-5.6-luna")
+    lines.append(f"# Supernote OCR gate eval - {', '.join(engines)}")
     lines.append("")
     lines.append(f"- Date: {time.strftime('%Y-%m-%d %H:%M%z')}")
     lines.append(f"- Pages: {len(pages)} | Engines: {', '.join(engines)}")
@@ -490,7 +528,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pages", type=Path, required=True,
                         help="corpus dir: *.png + truth/*.txt (+ manifest.tsv)")
     parser.add_argument("--engines", default="local,luna",
-                        help="comma-separated subset of: local,luna")
+                        help="comma-separated subset of: local,luna,glm")
     parser.add_argument("--report", type=Path,
                         default=Path("docs/ocr-eval-2026-10.md"))
     parser.add_argument("--limit", type=int, default=None,
@@ -498,10 +536,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     engines = [e.strip() for e in args.engines.split(",") if e.strip()]
-    unknown = [e for e in engines if e not in ("local", "luna")]
+    unknown = [e for e in engines if e not in ENGINES]
     if unknown:
         parser.error(f"unknown engines: {unknown}")
-    if "local" not in engines and "luna" not in engines:
+    if not engines:
         parser.error("no engines selected")
     return run_eval(args.pages, engines, args.limit, args.report)
 
