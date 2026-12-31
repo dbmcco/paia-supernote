@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "prep": "fewshot4",
+  "text": "PREDICTION MODELS TO CONSIDER\nModels to\nHOME Health/HOSPITAL\nUTI\nMED ADHERENCE\nFALL\nSEPSIS\nCARDIOLOGY\nReadmission risk\nCARDIO Myopathy\nCARDIO VASCULAR disease for diabetes pt\nFINANCE\nClaims denial\nprior Auth denial\npharmacology\nPrescription Error\nCASCADING EVENT",
+  "elapsed_s": 10.65
+}

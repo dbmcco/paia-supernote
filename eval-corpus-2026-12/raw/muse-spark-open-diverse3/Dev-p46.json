@@ -1,0 +1,10 @@
+{
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "examples": [
+    "Methods-p01",
+    "Quick-p07",
+    "Dev-p00"
+  ],
+  "text": "STUFF to improve 262019\nFolio: offline\nMOBILE\nUX fixes (UI on mobile)\nFASTER / BETTER SEARCH\nPAIA\nIMAGES: better chat adherence\nLong form tasks + cron \u2022 CAN\ncollect me\nMeetings -> TBD trigger\nFriction redux PAIA/pi (assub)\nAgent write\nAll CLI -> Verbose \u2022 USE pi numble\nfor paia?\nWORKBOARD)\nUX overhaul\n\"Who uses it\" overhaul\nINFRA\nBack up\nLOAD BAL"
+}

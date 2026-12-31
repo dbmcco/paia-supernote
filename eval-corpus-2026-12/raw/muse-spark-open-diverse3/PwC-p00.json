@@ -1,0 +1,10 @@
+{
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "examples": [
+    "Methods-p01",
+    "Quick-p07",
+    "Dev-p00"
+  ],
+  "text": "Project: PWC Project partnership\nPurpose and Success Criteria:\nKey Schedule and Milestones:\nKey Participants:"
+}

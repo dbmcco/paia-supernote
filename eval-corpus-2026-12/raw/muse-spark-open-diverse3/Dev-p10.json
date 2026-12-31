@@ -1,0 +1,10 @@
+{
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "examples": [
+    "Methods-p01",
+    "Quick-p07",
+    "Dev-p00"
+  ],
+  "text": "Repo clean up\nWork graph in Work bout\n1. e2e tests ?\n?. what is SAM Searching ?\n\nWorkgraph across reps -> dead task\nclean up\n\nSpeed vs Ex improvement:\nDead code\nforced use of diff vsfts\nU7 vs F1 : forced Simplification\n-> use of diffspan as desgn ?\nSD -> wq -> Agency -> updates\n\u2606DEV"
+}

@@ -52,3 +52,19 @@ Take: quality-first on lunaroute is muse-spark-open 2-shot (or the two-draft
 merge, a point better) — roughly 9 points better than the current default and
 about 15 points better on content WER. Still about one in five content words
 wrong: the OCR is not fixed, just materially better.
+
+## Example count and kind (muse-spark-open)
+
+| examples | WER | content WER | CER |
+|---|---:|---:|---:|
+| 0 (zero-shot) | 30.35% | 25.04% | 16.05% |
+| 2 best (Methods-p01, Quick-p07) | 26.99% | 21.50% | 13.66% |
+| 3 best (Methods-p01, Quick-p07, LFW-p06) | 26.55% | 20.98% | 13.48% |
+| 3 diverse (Methods-p01 list, Quick-p07 how-to, Dev-p00 prose) | 26.55% | 20.75% | 13.41% |
+| 4 best | 27.54% | 22.03% | 14.07% |
+
+Read: two or three examples capture the gain; a fourth adds nothing and can
+hurt; mixing kinds (a list, a how-to page, a prose page) is as good as three
+best and a hair better on content WER. On 24 pages the run-to-run spread is
+about ±1 point, so 2 vs 3 is not a real difference. Examples are selected
+per target by leaving the target out.

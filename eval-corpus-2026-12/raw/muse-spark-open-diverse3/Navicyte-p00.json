@@ -1,0 +1,10 @@
+{
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "examples": [
+    "Methods-p01",
+    "Quick-p07",
+    "Dev-p00"
+  ],
+  "text": "NAV INTENT 260714\nRAISE $30M to GET TO CT LA\nPREP ORG FOR INVESTMENT & GROWTH\nTRACKING\n- PATHWAY DECISIONS \u2248 $ RAISE\n- Population DECISION\n- GANTT FOR ANTHONY \u2192 Structure\nLAB BUDGET\nBY MONTH\n- IND/CDA PIPELINE\n- TPP MODEL REVIEW"
+}

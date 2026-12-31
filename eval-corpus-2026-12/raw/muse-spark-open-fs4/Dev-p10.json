@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "prep": "fewshot4",
+  "text": "Repo clean up\nWork graph in Work book\n1. e2e tests ?\n2. what is SAM Searching ?\nWork graph across reps -> dead task\nclean up\nSpeed vs Ex improvement:\nDead code\nforced use of diff vsfts\nUx vs Fx : forced Simplification\n\u21b3 use of diff as design ?\nSD -> wq -> Agency -> updates\n\u2606DEV",
+  "elapsed_s": 53.78
+}

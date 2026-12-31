@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "prep": "fewshot4",
+  "text": "AGENT /ACTIONS\n/ freetime -> Blog\n/ private collector\n\u21b3 journal\n\u21b3 gallery\n\u21b3 letters\n/ companion reason -> fogks\n/ walk -> daily\n/ tutage -> Briefing / planning\n/ intelligence & research\n/ personal Agent improvements\n/ research -> burners\n\u2606 DEV\n240515",
+  "elapsed_s": 30.74
+}

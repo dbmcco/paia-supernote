@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "prep": "fewshot4",
+  "text": "DATA MANAGER\nThe DATA policy manager, DATA\nDictionary & DATA inventory all Exist\nin the same Space. Thus, we\nhave all the information about\neach DATA set in a common\ntable for management.\nSet Name\nClient\nType\nDates of Use\nDate of Archive\nDescription + context labels\nRetention is born (what is this)",
+  "elapsed_s": 68.22
+}

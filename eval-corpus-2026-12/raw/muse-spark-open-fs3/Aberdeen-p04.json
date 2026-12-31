@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "prep": "fewshot3",
+  "text": "ABERDEEN PARTNER Integration\no email account\n\u21b3 restrictions?\no Limited Sharepoint Site?\no Notion Space access\no Retainer access / restrictions\n___\nList of content to review\n- products / services\n-",
+  "elapsed_s": 51.86
+}
