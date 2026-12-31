@@ -55,6 +55,23 @@ command accepts `--json` for machine-readable output or `-q` to suppress prose.
 
 Every write command accepts `--dry-run`.
 
+### The page record (local index, no cloud, no OCR)
+
+`supernote record ...` reads the local page-record index (`record.db`, rebuilt
+from the Markdown in `~/supernote-record`); no uploader starts, nothing is
+read from the cloud.
+
+| Command | What it does |
+|---|---|
+| `supernote record status [--db PATH]` | Notebooks, pages, read/unread, per notebook. |
+| `supernote record search <query> [--notebook N] [--limit K]` | Matches in each page's current reading, with a snippet. |
+| `supernote record show <notebook> <page\|page-id>` | One page's current reading and its earlier ink. |
+| `supernote record notebook <notebook>` | Every page in order with its current text (rows: page, page_id, text, model, read_at). |
+
+`--json` goes before `record` (`supernote --json record status`). `--db` is
+accepted before or after the verb; default is the record index in the supernote
+state folder.
+
 ## Conventions you must respect
 
 - **Pages are ZERO-BASED.** Page 29 is the 30th page in the Supernote app. The

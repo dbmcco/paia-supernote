@@ -44,7 +44,8 @@ and commits in `~/supernote-record` only when something changed.
 - organizer page view: open a page, the text is under the page with who read it
   and when (GET /api/notebooks/{nb}/pages/{id}/text); unread ink says "Not read yet"
 - the files: any editor, grep, git log under ~/supernote-record
-- workbench notebooks.text: still reads the old page_state cache, not the record
+- workbench notebooks.text: reads the record through `supernote --json record notebook <nb>` (switched 30 Dec 2026 21:05 ET)
+- agent CLI verbs (6704896): `supernote record status|search|show|notebook`, local index only
 - chat: agents grep the files; no dedicated search verb yet
 
 ## State, 30 Dec 2026 12:50 ET
@@ -56,5 +57,11 @@ Biggest unread: Zettle 107, Oracle 98, Oracle(1) 79, PKM 78, Meetings 35, Person
 ## Not done yet
 
 - The ingest daemon still OCRs into `page_state`; it does not write the record.
-- Organizer page text panel, Folio search, a re-read pass with a better model.
+- Folio search, a re-read pass with a better model.
 - The record repo is local only.
+
+## State, 30 Dec 2026 21:08 ET
+
+26 notebooks, 681 pages: 194 read by the current hash, 238 readings kept, 487
+unread. `supernote record status` is the live number: the old 27 was a count
+before one notebook left the record.
