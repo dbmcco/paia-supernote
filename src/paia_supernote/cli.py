@@ -56,8 +56,10 @@ from .move_pipeline import (
 from .note_page_ops import remove_pages
 from .note_snapshot import build_snapshot_from_notebook
 from .notebook_writer import append_page_to_notebook
+from . import record_query
 from .page_state import PageStateStore
 from .quick_filing_service import QuickFilingService
+from .record_sync import DEFAULT_RECORD_DB
 from .reader import build_reader
 from .uploader import SupernoteUploader, UploadAuthError
 from .writer import SupernoteWriter
@@ -788,6 +790,39 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    p_record = sub.add_parser(
+        "record",
+        help="query the page OCR record index (no cloud, no uploader)",
+    )
+    p_record.add_argument(
+        "--db",
+        type=Path,
+        default=None,
+        help="record index path (default: the record index in the supernote state folder)",
+    )
+    record_sub = p_record.add_subparsers(dest="record_command", required=True)
+    r_status = record_sub.add_parser(
+        "status", help="notebooks, pages, read, unread, per notebook"
+    )
+    r_search = record_sub.add_parser(
+        "search", help="find words in the current reading of each page"
+    )
+    r_search.add_argument("query")
+    r_search.add_argument("--notebook")
+    r_search.add_argument("--limit", type=int, default=10)
+    r_show = record_sub.add_parser(
+        "show", help="one page's current reading and its earlier ink"
+    )
+    r_show.add_argument("notebook")
+    r_show.add_argument("page", help="zero-based page index or a page id")
+    r_notebook = record_sub.add_parser(
+        "notebook", help="every page of one notebook with its current text"
+    )
+    r_notebook.add_argument("notebook")
+    for r_sub in (r_status, r_search, r_show, r_notebook):
+        # --db is accepted after the verb too: supernote record status --db PATH
+        r_sub.add_argument("--db", type=Path, default=argparse.SUPPRESS, help=argparse.SUPPRESS)
+
     p_auth = sub.add_parser("auth", help="cloud auth")
     auth_sub = p_auth.add_subparsers(dest="auth_command", required=True)
     auth_sub.add_parser("status")
@@ -959,7 +994,60 @@ async def _run_command(
             )
 
 
+def _run_record(args: argparse.Namespace) -> int:
+    db_path = Path(args.db) if getattr(args, "db", None) else DEFAULT_RECORD_DB
+    if not db_path.exists():
+        message = (
+            f"The page record index is missing at {db_path}. Build it with "
+            "`python -m paia_supernote.record_sync --cap 0` (downloads the cloud "
+            "notes and indexes what is already read; no OCR)."
+        )
+        if args.json:
+            print(
+                json.dumps(
+                    {"error": "missing_record_index", "db": str(db_path), "message": message}
+                ),
+                file=sys.stderr,
+            )
+        else:
+            print(message, file=sys.stderr)
+        return 1
+    try:
+        if args.record_command == "status":
+            payload: Any = record_query.status(db_path)
+            text = record_query.format_status(payload)
+        elif args.record_command == "search":
+            notebook = _normalize_notebook(args.notebook) if args.notebook else None
+            payload = record_query.search(
+                db_path, args.query, notebook=notebook, limit=args.limit
+            )
+            text = record_query.format_search(args.query, payload)
+        elif args.record_command == "show":
+            payload = record_query.show(
+                db_path, _normalize_notebook(args.notebook), args.page
+            )
+            text = record_query.format_show(payload)
+        else:
+            notebook = _normalize_notebook(args.notebook)
+            payload = record_query.notebook_pages(db_path, notebook)
+            text = record_query.format_notebook(notebook, payload)
+    except ValueError as exc:
+        if args.json:
+            print(json.dumps({"error": "not_found", "message": str(exc)}), file=sys.stderr)
+        else:
+            print(str(exc), file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(payload, default=str, indent=2))
+    elif not args.quiet:
+        print(text)
+    return 0
+
+
 async def _dispatch(args: argparse.Namespace, config: CliConfig) -> int:
+    if args.command == "record":
+        return _run_record(args)
+
     if args.command == "changes":
         await _run_command(args, config, uploader=None)
         return 0

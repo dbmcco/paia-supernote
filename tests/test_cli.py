@@ -7,6 +7,7 @@ are mocked; formatting is asserted on its human-readable output.
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -500,3 +501,196 @@ async def test_run_command_normalizes_notebook_suffix(
     await cli._run_command(args, config, uploader)
 
     assert captured["notebook"] == "Quick"  # .note stripped -> no double-suffix
+
+
+# -- record verbs ----------------------------------------------------------
+
+
+def _record_db(tmp_path: Path) -> Path:
+    from paia_supernote.page_record import Reading, Record
+
+    db = tmp_path / "record.db"
+    record = Record(db)
+    record.init_schema()
+    record.observe("Quick", [("P1", "h1"), ("P2", "h2")])
+    record.append(
+        Reading(
+            page_id="P1",
+            page_hash="h1",
+            model="m1",
+            read_at="2026-12-30T10:00:00Z",
+            text="autonomy and high $ cost — 100% done\nsecond line",
+        )
+    )
+    record.append(
+        Reading(
+            page_id="P1",
+            page_hash="h0",
+            model="m0",
+            read_at="2026-10-01T09:00:00Z",
+            text="old ink line",
+        )
+    )
+    return db
+
+
+def _no_uploader(monkeypatch) -> None:
+    def boom(*args, **kwargs):
+        raise AssertionError("record verbs must not construct an uploader")
+
+    monkeypatch.setattr(cli, "SupernoteUploader", boom)
+    monkeypatch.setattr(cli, "load_cli_config", lambda path=None: None)
+
+
+def test_record_status_reads_the_index_without_an_uploader(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    db = _record_db(tmp_path)
+    _no_uploader(monkeypatch)
+
+    rc = main(["record", "status", "--db", str(db)])
+
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "Quick" in out
+    assert "2 pages" in out
+    assert "1 read" in out
+    assert "1 unread" in out
+    assert "2 readings" in out
+
+
+def test_record_status_json_has_per_notebook_counts(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    db = _record_db(tmp_path)
+    _no_uploader(monkeypatch)
+
+    rc = main(["--json", "record", "status", "--db", str(db)])
+
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert payload["notebooks"] == 1
+    assert payload["pages"] == 2
+    assert payload["read"] == 1
+    assert payload["unread"] == 1
+    assert payload["by_notebook"] == [
+        {"notebook": "Quick", "pages": 2, "read": 1, "unread": 1}
+    ]
+
+
+def test_record_search_finds_the_current_reading_and_snippets_it(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    db = _record_db(tmp_path)
+    _no_uploader(monkeypatch)
+
+    rc = main(["--json", "record", "search", "autonomy", "--db", str(db)])
+
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert len(payload) == 1
+    assert payload[0]["notebook"] == "Quick"
+    assert payload[0]["page"] == 0
+    assert "autonomy" in payload[0]["snippet"]
+
+
+def test_record_search_escapes_like_wildcards(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    db = _record_db(tmp_path)
+    _no_uploader(monkeypatch)
+
+    rc = main(["--json", "record", "search", "100%", "--db", str(db)])
+
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert len(payload) == 1
+    assert payload[0]["page_id"] == "P1"
+
+
+def test_record_search_miss_says_nothing_matched(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    db = _record_db(tmp_path)
+    _no_uploader(monkeypatch)
+
+    rc = main(["record", "search", "zzzz-not-here", "--db", str(db)])
+
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "No page's current reading contains" in out
+
+
+def test_record_show_takes_a_page_index_or_a_page_id(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    db = _record_db(tmp_path)
+    _no_uploader(monkeypatch)
+
+    rc = main(["record", "show", "Quick", "0", "--db", str(db)])
+
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "autonomy and high $ cost" in out
+    assert "old ink line" in out
+    assert "Earlier ink" in out
+
+    rc = main(["--json", "record", "show", "Quick.note", "P1", "--db", str(db)])
+
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert payload["state"] == "read"
+    assert payload["reading"]["model"] == "m1"
+    assert payload["earlier"][0]["preview"] == "old ink line"
+
+
+def test_record_show_reports_an_unread_page(tmp_path: Path, monkeypatch, capsys) -> None:
+    db = _record_db(tmp_path)
+    _no_uploader(monkeypatch)
+
+    rc = main(["--json", "record", "show", "Quick", "1", "--db", str(db)])
+
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert payload["state"] == "unread"
+    assert payload["reading"] is None
+
+
+def test_record_notebook_returns_the_rows_the_desk_reads(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    db = _record_db(tmp_path)
+    _no_uploader(monkeypatch)
+
+    rc = main(["--json", "record", "notebook", "Quick", "--db", str(db)])
+
+    rows = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert [row["page"] for row in rows] == [0, 1]
+    assert rows[0]["page_id"] == "P1"
+    assert rows[0]["text"].startswith("autonomy")
+    assert rows[0]["model"] == "m1"
+    assert rows[1]["text"] is None
+
+
+def test_record_unknown_notebook_returns_1(tmp_path: Path, monkeypatch, capsys) -> None:
+    db = _record_db(tmp_path)
+    _no_uploader(monkeypatch)
+
+    rc = main(["record", "notebook", "Nope", "--db", str(db)])
+
+    err = capsys.readouterr().err
+    assert rc == 1
+    assert "Unknown notebook: Nope" in err
+
+
+def test_record_missing_index_names_the_build_command(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    _no_uploader(monkeypatch)
+
+    rc = main(["record", "status", "--db", str(tmp_path / "absent.db")])
+
+    err = capsys.readouterr().err
+    assert rc == 1
+    assert "record_sync --cap 0" in err
