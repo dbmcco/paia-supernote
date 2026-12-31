@@ -22,3 +22,5 @@ eval-corpus/
 .DS_Store
 # pre-deploy copies of the tracked lockfile (kept on disk, never in git)
 uv.lock.bak*
+
+.record-wake-stop
