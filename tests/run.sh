@@ -16,7 +16,7 @@ set -eu
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-VENV=/Users/braydon/projects/experiments/paia-supernote/.venv/bin/python
+VENV=/Users/braydon/projects/experiments/paia/paia-supernote/.venv/bin/python
 
 PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}" \
   exec "$VENV" -m pytest -q -p no:cacheprovider "$ROOT/tests" "$@"

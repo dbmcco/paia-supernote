@@ -6,7 +6,7 @@ Run on m3 from the repo root (or a worktree):
 
     PROBE_SESSION_FILE=/tmp/organizer-render-probe/session.json \
     PYTHONPATH=src \
-    /Users/braydon/projects/experiments/paia-supernote/.venv/bin/python \
+    /Users/braydon/projects/experiments/paia/paia-supernote/.venv/bin/python \
     scripts/profile_organizer_render.py [--notebook NAME] [--repeat N]
 
 Prints per-phase wall time, python CPU, process-tree CPU (python + playwright

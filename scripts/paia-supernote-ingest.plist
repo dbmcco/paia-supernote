@@ -12,7 +12,7 @@
     <string>ingest</string>
   </array>
   <key>WorkingDirectory</key>
-  <string>/Users/braydon/projects/experiments/paia-supernote</string>
+  <string>/Users/braydon/projects/experiments/paia/paia-supernote</string>
   <key>EnvironmentVariables</key>
   <dict>
     <key>PATH</key>

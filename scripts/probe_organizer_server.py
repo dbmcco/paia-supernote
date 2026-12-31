@@ -9,7 +9,7 @@ re-authenticate on its own, like the live service does):
     PROBE_SESSION_FILE=/tmp/organizer-render-probe/session.json \
     PROBE_PORT=18766 \
     PYTHONPATH=src \
-    /Users/braydon/projects/experiments/paia-supernote/.venv/bin/python \
+    /Users/braydon/projects/experiments/paia/paia-supernote/.venv/bin/python \
     scripts/probe_organizer_server.py
 
 The uploader subclass only redirects SESSION_FILE (where a re-authenticated

@@ -11,7 +11,7 @@
 	<string>com.paia.supernote.record</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>/Users/braydon/projects/experiments/paia-supernote/.venv/bin/python</string>
+		<string>/Users/braydon/projects/experiments/paia/paia-supernote/.venv/bin/python</string>
 		<string>-m</string>
 		<string>paia_supernote.record_sync</string>
 		<string>--cap</string>
@@ -29,6 +29,6 @@
 		<integer>0</integer>
 	</dict>
 	<key>WorkingDirectory</key>
-	<string>/Users/braydon/projects/experiments/paia-supernote</string>
+	<string>/Users/braydon/projects/experiments/paia/paia-supernote</string>
 </dict>
 </plist>
