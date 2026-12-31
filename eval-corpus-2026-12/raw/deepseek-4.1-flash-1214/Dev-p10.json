@@ -1,0 +1,7 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:deepseek-4.1-flash-1214",
+  "model": "deepseek-4.1-flash-1214",
+  "text": "Repo clean up\n\nwork graph in work bowl\n1. e2e tests ?\n2. what is SAM searching?\n\nworkgraph -cross reps -> dead task\nclean up\n\nSpeed up improvements:\nDead code\nforced use of diff visits\nUX/UI : forced simplification\n\u21b3 use of diagram as design?\n\nSD -> wg -> Agency -> updates\n\u2606DEV",
+  "elapsed_s": 1.34
+}

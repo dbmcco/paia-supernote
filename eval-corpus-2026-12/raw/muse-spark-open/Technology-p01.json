@@ -1,0 +1,7 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "text": "PREDICTION MODELS TO CONSIDER\nModels to\nHOME Health/HOSPITAL\nUTI\nMED ADHERENCE\nFALL\nSEPSIS\nCARDIOLOGY\nReadmission risk\nCARDIO Myopathy\nCARDIO VASCular disease for diabetes pt\nFINANCE\nClaims denial\nPrior Auth denial\npharmacology\nPrescription Error\nCASCADING EVENT",
+  "elapsed_s": 1.43
+}

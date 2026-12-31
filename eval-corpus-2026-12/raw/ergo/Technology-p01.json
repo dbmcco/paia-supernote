@@ -1,0 +1,7 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "text": "PREDICTION MODELS TO CONSIDER\nModels to\nHOME HEALTH/HOSPITAL\nUTI\nMED ADHERENCE\nFALL\nSEPSIS\nCARDIOLOGY\nReadmission risk\nCardio Myopathy\nCARDIO VASCULAR disease for diabetes pt\nFINANCE\nclaims denial\nprior Auth denial\npharmacology\nPrescription Error\nCASCADING EVENT",
+  "elapsed_s": 6.56
+}

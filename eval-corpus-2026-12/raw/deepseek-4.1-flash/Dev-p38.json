@@ -1,0 +1,7 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "text": "PI Extensions + CLI\nPI\n. MARKDOWN VIEWER/COMMENTS\n- SIDEBAR FOR [illegible] STATS\n. WORK VIEWS (?)\n. TMUX/HELM SWITCHER (PERMIT)\n______\n. CLI\nTMUX MANAGER\nCOLLECTOR TUI\nEMAILS ?",
+  "elapsed_s": 0.81
+}
