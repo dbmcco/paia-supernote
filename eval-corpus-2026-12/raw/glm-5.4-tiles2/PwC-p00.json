@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "tiles2",
+  "tiles": 2,
+  "text": "PwC Project portfolio\nKey Participants:",
+  "elapsed_s": 4.17
+}

@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "COLLAB VS NARROW VS\nI don't know what to do, or how I know\nwhen its done, but I \"need\" to do it\n\u2022 Single user Gen AI | \u2022 Discovery\n\"We\" don't know what to do, or when its\ndone, but we \"need\" to do\nMulti-single user AI\nCOLLAB now is \"artifacts\", \"deliverable\"\nvs. \"Building Something\"\nAnd the problem is: if \"building\nsomething\" (eg. POC) is not well\ndefined, it consumes a lot of\nspace & time and wandering,\nleading to lack of clarity.\n\u2606 DEV",
+  "elapsed_s": 3.85
+}

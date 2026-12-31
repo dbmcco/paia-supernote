@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "effort": "high",
+  "finish": "stop",
+  "text": "Repo clean up\nWork graph in Work bowl\n1. e2e tests ?\n2. what is SAM searching ?\nwork graph cross reps -> dead task\nclean up\nSpeed v1.0.1 improvements:\nDead code\nforced use of diff visits\nUtrified : forced simplification\n-> use of diffusion as design ?\nSD -> wg -> Agency -> operators\n\u2606DEV",
+  "elapsed_s": 12.77
+}

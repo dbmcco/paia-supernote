@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "proofread",
+  "text": "DATA MANAGER\n\nThe DATA policy manager, DATA\nDictionary & DATA inventory all exist\nin the same space. Thus, we\nhave all the information about\neach DATA set in a common\ntable for management.\n\nSet Name\nClient\nType\nDates of use\nDate of Archive\nDescription + content labels\nRetention options (what & why)",
+  "elapsed_s": 1.84
+}

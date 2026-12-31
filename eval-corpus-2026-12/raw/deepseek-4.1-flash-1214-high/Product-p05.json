@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:deepseek-4.1-flash-1214",
+  "model": "deepseek-4.1-flash-1214",
+  "effort": "high",
+  "finish": "stop",
+  "text": "DATA MANAGer\n\nthe DATA policy manager, DATA\nDICTIONARY & DATA inventory all exist\nin the same space. Thus, we\nhave all the information about\neach DATA set in a common\ntable for management.\n\nSet Name\nclient\nType\nDates of Use\nDate of Archive\n\nDescription + content labels\nRetention period (what is this)",
+  "elapsed_s": 12.64
+}

@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "upscale2",
+  "tiles": 1,
+  "text": "",
+  "elapsed_s": 29.25
+}

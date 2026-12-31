@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:deepseek-4.1-flash-1214",
+  "model": "deepseek-4.1-flash-1214",
+  "effort": "high",
+  "finish": "stop",
+  "text": "PREDICTION MODELS TO CONSIDER\nModels to\nHOME HEALTH/HOSPITAL\nUTI\nMED ADHERENCE\nFALL\nSEPSIS\n\nCARDIOLOGY\nReadmission risk\nCARDIO MYOPATHY\nCARDIO VASCULAR DISEASE for diabetes pt\n\nFINANCE\nclaims denial\nprior Auth denial\n\npharmacology\nPrescription Error\nCASCADING EVENT",
+  "elapsed_s": 10.31
+}

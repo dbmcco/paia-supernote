@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "AGENT /ACTIONS\n/ freedom -> Blog\n/ private collection\n\u21b3 Journal\n\u21b3 gallery\n\u21b3 Letters\n/ companion reason -> [illegible]\n/ walk -> daily\n/ triage -> Briefing / planning\n/ intelligence & research\n/ personal agent improvements\n/ research -> business\n\u2606 DEV\n240815",
+  "elapsed_s": 1.04
+}

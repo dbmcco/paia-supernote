@@ -1,0 +1,5 @@
+{
+  "model": "glm-5.4",
+  "prep": "merge-muse+ds",
+  "text": "PREDICTION MODELS TO CONSIDER\nModels to\nHOME HEALTH/HOSPITAL\nUTI\nMED ADHERENCE\nFALL\nSEPSIS\nCARDIOLOGY\nReadmission risk\nCARDIO MYOPATHY\nCARDIO VASCULAR disease for diabetes pt\nFINANCE\nClaims denial\nPrior Auth denial\npharmacology\nPrescription Error\nCASCADING EVENT"
+}

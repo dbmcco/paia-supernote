@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "Topics of discussion w/ clients\nGENERALLY\n- Clinical Data integration\n- Migration Acceleration\n- Care quality related to data integration\n- New predictive Algorithms\n- Study developments\n- GLP-1 Pharma Sponsorship /collabs\n- AI in legacy data\n- LLM training data\n- Licensing/revenue for training data\n- New feature dev discussions\n- Helpful potential integrations : Interop\n- Cloud read only\n- CMS rule changes - search\n- 20 budget vs Archive & cloud security\n24/2/11",
+  "elapsed_s": 3.87
+}

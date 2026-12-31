@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "PREDICTION MODELS TO CONSIDER\nModels to\nHOME HEALTH/HOSPITAL\nUTI\nMED ADHERENCE\nFALL\nSEPSIS\nCARDIOLOGY\nReadmission risk\nCARDIO MYOPATHY\nCARDIO VASCULAR disease for diabetes pt\nFINANCE\nclaims denial\nprior Auth denial\npharmacology\nPrescription Error\nCASCADING EVENT",
+  "elapsed_s": 1.05
+}

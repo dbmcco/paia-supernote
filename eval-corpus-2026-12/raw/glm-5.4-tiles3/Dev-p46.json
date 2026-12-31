@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "tiles3",
+  "tiles": 3,
+  "text": "STUFF TO IMPROVE 26/02/19\nFOLIO: OFFLINE\nMOBILE\nUX FIXES (UI ON MOBILE)\nFASTER / BETTER SEARCH\nMAIA\nIMAGES: BETTER CHAT ADHERENCE\nLong term taxes + cron\nMeetings \u2192 TBD\nFreedom reduce\nAll CLI \u2192 verbose\nWorkboard\nUX overhaul\n\"Who uses it\" overhaul\n\u2022 CAN\nCollective\nManager\nPA/PI (assets)\nAgent write\n\u2022 USE AI number\nfor jobs?\nINFr1\nBACK UP\nLOAD BAL",
+  "elapsed_s": 18.82
+}

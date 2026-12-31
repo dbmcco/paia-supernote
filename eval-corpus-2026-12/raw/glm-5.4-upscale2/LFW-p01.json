@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "upscale2",
+  "tiles": 1,
+  "text": "Creative RiR Agent\n\u2022 Clean up Linear tasks\n& Align to Meetings & emails\n\u2022 Create/Monitor contracts\nfor partners\n\u2022 Track progress on tasks\ne.g: prototyping\n\u2022 Monitor emails/mtgs\n\u2022 Update Linear/Notion/etc\nfrom meeting\n\u2022 Market/Partner research:\nAI research\n\u2606 LFW",
+  "elapsed_s": 4.35
+}

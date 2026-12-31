@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "tiles2",
+  "tiles": 2,
+  "text": "How - to Guides\n\nDESIGN AN EXPERT AGENT, AND WHY\nHOW TO ASSIGN SUBAGENTS INTENTIONALLY\nHOW TO DESIGN & USE A FLEET\nHOW & WHY TO USE A SEQUENCE OF PROMPTS\nCONTEXT POISONING, WHAT IT IS & HOW TO AVOID IT\nAVOID THE EXPERTISE FALLACY\nHOW & WHY TO ADD STRUCTURE TO AGENTS W/ HOOKS\nHOW & WHY TO USE STRUCTURED OUTPUT\nHow to craft a custom API/MCP for controlling messy\nagents\nMy business approaches\nHow to solve a complex problem",
+  "elapsed_s": 4.89
+}

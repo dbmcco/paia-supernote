@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "Project: PwC project partnership\nPurpose and Success Criteria:\nKey Schedule and Milestones:\nKey Participants:",
+  "elapsed_s": 0.66
+}

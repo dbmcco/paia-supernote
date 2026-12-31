@@ -1,0 +1,8 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "fewshot2",
+  "text": "Creative R;R Agent\n\u2022 Clean up Linear deals\n& Align to Meetings & Emails\n\n\u2022 Create/Monitor Contracts\nfor partners\n\n\u2022 Track progress on Leads\neg: photography\n\n\u2022 Monitor emails/msgs\n\n\u2022 Update CRM/Notion/etc\nfrom meetings\n\n\u2022 Market/Partner research &\noutreach\n\n\u2606 LFW",
+  "elapsed_s": 3.08
+}

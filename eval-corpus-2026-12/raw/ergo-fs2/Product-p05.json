@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "DATA MANAGER\nThe DATA policy manager, DATA\nDictionary & DATA inventory all exist\nin the same space. Thus, we\nhave all the information about\neach data set in a common\ntable for management.\n\nSet Name\n\"Identifier\", \"deliberate\"\nvs. \"Building Something\"\n\nAnd the problem is: if \"building\nsomething\" (e.g. data) is not well\ndefined, it consumes a lot of\nspace & time and wandering,\nleading to lack of clarity.\n\u2606 DEV",
+  "elapsed_s": 3.48
+}

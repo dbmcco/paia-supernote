@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "tiles2",
+  "tiles": 2,
+  "text": "Path planning to graph use cases\n\nSince I'm pushing Graph for\nAdvanced work, I need the\nUse examples to show impact\n\n\u2192 chat via LLM\n\u2192 JSON App creation\n\n\u2192 B1 Tool Use \u2192 API\n\n\u2192 What else?\n\u2192 DATA Library\n\u2192 Legacy Link & Longview\n\no Research how to use\ngraph w/ tools\n\n24/207",
+  "elapsed_s": 3.42
+}

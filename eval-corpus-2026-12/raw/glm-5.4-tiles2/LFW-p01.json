@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "tiles2",
+  "tiles": 2,
+  "text": "CAnative RIR Agent\n\u2022 Clean up Linear deals\n  \u2192 Align to Meetings & Emails\n\u2022 Create/Monitor contracts\n  for partners\n\u2022 Track progress on deals\n  e.g: prototyping\n\u00b7 Monster events / mtgs\n\u00b7 Update CIVC/MTS/etc\n  from metry\n\u00b7 Market/partner research:\n  as reach\n\u2606 LFW",
+  "elapsed_s": 5.09
+}

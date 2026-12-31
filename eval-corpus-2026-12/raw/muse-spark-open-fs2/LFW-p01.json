@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:muse-spark-open",
+  "model": "muse-spark-open",
+  "prep": "fewshot2",
+  "text": "CAROLINE R&R AGENT\n\u2022 Clean up Linear deals\n\u21b3 Align to Meetings & Emails\n\u2022 Create/Monitor contracts\nfor partners\n\u2022 Track progress on deals\neg: prototyping\n\u2022 Monitor emails / mtgs\n\u2022 Update Linear/Notion/ etc\nfrom meeting\n\u2022 Market/partner research &\noutreach\n\u2606 LFW",
+  "elapsed_s": 22.59
+}

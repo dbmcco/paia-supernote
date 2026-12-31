@@ -1,0 +1,8 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "fewshot4",
+  "text": "PATH PLANNING TO GRAPH USE CASES\nSince I'm pushing Graph for Advanced work, I need that Use examples to show impact\n\n\u2192 chat via LLM\n\u2192 JSON App creation\n\n\u2192 BI Tool Use \u2192 API\n\u2192 What else?\n\n\u2192 DATA Library\n\u2192 Legacy Link & Long term\n\no Research how to use\ngraph w/ tools\n241207",
+  "elapsed_s": 2.16
+}

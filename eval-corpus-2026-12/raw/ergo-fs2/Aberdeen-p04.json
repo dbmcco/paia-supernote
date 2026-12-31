@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "Aberdeen Partner Integration\no Email account\n\u21b3 restrictions?\no Limits sharepoint site?\no Notion space access\no Determine access/restrictions\nList of content to review\n- products / Sems\nvs. \"Building Something\"\nAND the problem is: if \"building\nSomething\" (eg. PAIA) is not well\ndefined, It consumes a lot of\nspace & time and wandering,\nleading to lack of clarity.\n\u2606 DEV",
+  "elapsed_s": 6.3
+}

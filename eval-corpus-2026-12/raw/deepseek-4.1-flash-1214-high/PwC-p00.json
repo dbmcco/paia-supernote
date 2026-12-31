@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:deepseek-4.1-flash-1214",
+  "model": "deepseek-4.1-flash-1214",
+  "effort": "high",
+  "finish": "stop",
+  "text": "PwC project partnership",
+  "elapsed_s": 8.25
+}

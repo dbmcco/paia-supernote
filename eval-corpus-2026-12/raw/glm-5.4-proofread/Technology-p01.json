@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "proofread",
+  "text": "PREDICTION MODELS TO CONSIDER\n\nModels to\nHOME HEALTH/HOSPITAL\nUTI\nMED ADHERENCE\nFALL\nSEPSIS\n\nCARDIOLOGY\nReadmission risk\nCARDIO MYOPATHY\nCARDIO VASCULAR disease for diabet pt\n\nFINANCE\nClaims denial\nPrior Auth denial\n\npharmacology\nPrescription Error\nCASCADING EVENT",
+  "elapsed_s": 2.45
+}

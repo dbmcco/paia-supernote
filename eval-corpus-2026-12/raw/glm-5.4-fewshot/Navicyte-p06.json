@@ -1,0 +1,8 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "fewshot2",
+  "text": "Company Work Surfaces\nG Suite - Documents Notion\nZulip - Comms Miro\nTwenty CRM -\nGitHub - code\nPlane/Asana - work/tasks",
+  "elapsed_s": 2.23
+}

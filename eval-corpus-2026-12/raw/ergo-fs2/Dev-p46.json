@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "STUFF to improve 26/01/9\n\nFolio: offline\nMOBILE\nUX Fix (UI on Mobile)\nFASTER / BETTER SEARCH\n\nMIA\nIMAGES: better chart adherence\nLong form tastes + cron\nMeetings -> TBD\nFreedom redux\n\nAll CLI -> Verbose\n\nWorkboard\nUX overhaul\n\"Who uses it\" overhaul\n\nINFIN\nBack up\nLOAD BAL\n\n\u2022 CAN\ncollective\ntrigger\nMIA/Pi (assb)\nAgent write\n\u2022 USE pi runnable\nfor data?",
+  "elapsed_s": 5.35
+}

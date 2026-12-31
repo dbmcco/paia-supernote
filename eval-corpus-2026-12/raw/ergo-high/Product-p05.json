@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "effort": "high",
+  "finish": "stop",
+  "text": "DATA MANAGER\nThe DATA policy manager, DATA\nDirectory & DATA inventory all Exist\nin the same Space. Thus we\nhave all the information about\neach Data set in a common\ntable for manage ment.\nSet Name\nClient\nType\nDates of Use\nDate of Archiving\nDescription + content labels\nRetention value (what is this)",
+  "elapsed_s": 11.24
+}

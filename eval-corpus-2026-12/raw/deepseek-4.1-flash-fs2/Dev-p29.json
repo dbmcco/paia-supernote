@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "DEV Work\nINFRA\nMy Memory -> DT -> publish\nMy Discord [Multiprs]\nMemory issues\nAGENT / Actions\nAvery / Sam & on tasks\n\u21b3 task agent improvement\nMtg -> Lang rank\nDEREK -> Self Healing\n[illegible]\nFUN\nDylan Discord\nMUSIC ANALYSIS\nAgent Execution blog\nNicole tensor reading\nReading App\nNTE to Home\nTAYLOR HUD\nWARD\nHOME ELEC\n260701",
+  "elapsed_s": 1.32
+}

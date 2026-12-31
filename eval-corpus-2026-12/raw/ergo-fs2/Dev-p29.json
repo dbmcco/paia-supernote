@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "DEV World\n\nINFRA\nMy Memory -> PR -> publish\nMy Discovery [Meetings]\nMemory issues\nAGENT / Actions\nAgent / SSM ~ on tasks\n                  -> task mgmt improved\nMtg -> (Angry run\nDerek -> Self Healing\n\nvs. \"Building Something\"\n\nAND the problem is: if \"Building\nSomething\" (eg. PAIA) is NOT well\ndefined, it consumes a lot of\nspace & time and wandering,\nleading to lack of clarity.\n\n      \u2606 DEV",
+  "elapsed_s": 4.78
+}

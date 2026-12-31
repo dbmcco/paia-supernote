@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "AM Management Methods\nThere are two Aspects of AM:\n1) Order Taking & Management\n2) Active Expansion Management\nBoth need to scale, yet are different\nand both come together in a whole\naccount plan\nvs. \"Building Something\"\nAnd the problem is: if \"building\nSomething\" (eg. PAIA) is not well\ndefined, it consumes a lot of\nspace & time and wandering,\nleading to lack of clarity.\n\u2606 DEV",
+  "elapsed_s": 3.11
+}

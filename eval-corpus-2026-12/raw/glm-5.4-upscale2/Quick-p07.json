@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "upscale2",
+  "tiles": 1,
+  "text": "How-To Guides\n\nDesign an Expert Agent, and Why\nHow to Assign Subagents Intentionally\nHow to Design & Use a Fleet\n\nHow & Why to Use a Sequence of Prompts\n\nContext Poisoning, What It Is & How to Avoid It\n\nAvoid the Expertise Fallacy\nHow to Add Structure to Agents w/ Hooks\nHow & Why to Use Structured Output\n\nHow to Craft a Custom API/MCP for Controlling Messy\nAgents\n\nMy Business Approaches\n\nHow to Solve a Complex Problem",
+  "elapsed_s": 2.69
+}

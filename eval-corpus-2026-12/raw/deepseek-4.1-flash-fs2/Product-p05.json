@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "DATA MANAGER\nThe DATA policy manager, DATA\nDictionary & DATA inventory all exist\nin the same space. Thus, we\nhave all the information about\neach DATA set in a common\ntable for management.\n\nSet Name\nClient\nType\nDates of Use\nDate of Archive\nDescription + context labels\nRetention period (what is this)",
+  "elapsed_s": 1.19
+}

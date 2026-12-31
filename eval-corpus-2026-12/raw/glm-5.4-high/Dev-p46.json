@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "effort": "high",
+  "finish": "stop",
+  "text": "STUFF TO IMPROVE 26/02/19\n\nFollow: offline\nMobile\nUX fixes (UI on Mobile)\nFaster/Better Search\n\nPAIA\nImages: better chat adherence\nLong term tasks + cron\nMeetings \u2192 TAD\nFreeform redux\nAll CLI \u2192 Version\n\nCAN\nCollection\nTrigger\nPAIA/pi (asst)\nAgent write\nUSE pi number\nfor jobs?\n\nWorkboard\nUX overhaul\nWho uses it? overhaul\n\nINFRA\nBackup\nLoad Bal",
+  "elapsed_s": 6.06
+}

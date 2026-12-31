@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "The Multi-Agent Problem 260415\nI like having 5-10+ TMUX\nAgents running across different\nwork efforts. I feel productive.\nAnd, for smaller scoped work,\nI am much more so. By smaller,\nI think I actually mean\n\"well defined, fixed, procedural,\nend point identified, deliverable\"\nvs. \"Building Something\"\nAnd the problem is: if \"building\nsomething\" (eg. PAIA) is not well\ndefined, it consumes a lot of\nspace & time and wandering,\nleading to lack of clarity.\n\u2606 DEV",
+  "elapsed_s": 5.42
+}

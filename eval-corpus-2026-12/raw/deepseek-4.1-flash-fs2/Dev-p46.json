@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "STUFF to improve 241019\nFOLIO: o AF[illegible]\nMOBILE\nUX fixes (UI on Mobile)\nFASTER / BETTER SEARCH\n\nDATA\nIMAGES: better chat adherence\nLong form tasks + cron\nMeetings -> TBD\nFunction reduce\n\u2022 CAN\ncollective\ntrigger\nDATA/PI (assist)\nAgent write\n\u2022 USE AI [illegible]\nfor data?\n\nAll CLI -> Vercel\n\nWORKBOARD\nUX overhaul\n\"WHO USES IT\" overhaul\n\nINFRA\nBACK UP\nLOAD BAL",
+  "elapsed_s": 1.41
+}

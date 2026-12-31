@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "NAV INTENT 240714\nRAISE $39M TO GET TO CT 1A\nPREP ORG FOR INVESTMENT & GROWTH\nTRACKING\n- PATHWAY DECISIONS \u2248 $ RAISE\n- PANDATOX DECISION\n- GRANT FOR ANTHONY\n- IND/CRA PIPELINE\n- TPP MODEL REVIEW\nStructure\nLAB BUDGET\nBY MONTH",
+  "elapsed_s": 0.9
+}

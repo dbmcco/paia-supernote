@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "effort": "high",
+  "finish": "stop",
+  "text": "Topics of discussion w/ clients\nGENERALLY\n\u2022 Clinical Data integration\n\u2022 Migration Acceleration\n\u2022 Care quality related to data integration\n\u2022 New predictive Algorithms\n\u2022 Study developments\n\u2022 GLP-1 Pharma Sponsorship /collab\n\u2022 AI in legacy data\n\u2022 LLM training data\n\u2022 Licensing/revenue for training data\n\u2022 New feature dev discussions\n\u2022 Helpful potential integrations : Interop\n\u2022 Cloud read only\n\u2022 CMS rule changes - Search\n\u2022 % budget vs Archive & Cloud Security\n24/12/11",
+  "elapsed_s": 9.34
+}

@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:deepseek-4.1-flash-1214",
+  "model": "deepseek-4.1-flash-1214",
+  "effort": "high",
+  "finish": "stop",
+  "text": "PATH planning to graph use cases\n\nSince I'm pushing graph for\nAdvanced work, I need real\nuse examples to show impact\n\n=> chat via CCM\n-> Json App creation\n-> DBL Tool use -> API\n-> what else ?\n-> DATA Library\n-> Legacy link & longview\n\no Research how to use\ngraph w/ tools\n\n24 12 07",
+  "elapsed_s": 10.78
+}

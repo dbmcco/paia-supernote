@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "AM Management Methods\nThere are two Aspects of AM:\n1) order taking & Management\n2) Active Expansion Management\n\nBoth need to scale, yet are different\nand both come together in a whole\naccount plan\n\n241209",
+  "elapsed_s": 0.76
+}

@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "AGENT ACTIONS\n\n/ freedom -> Blog\n/ private collection\n  -> journal\n  -> gallery\n  -> letters\n\n/ companion vear -> tags\n/ walk -> daily\n/ triage -> Briefing / planning\n/ intelligence / research\n/ personal agent in progress\n/ research -> burners\n\nStar symbol\nDEV\n24.05.15",
+  "elapsed_s": 5.57
+}

@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "PI Extensions + CLI\nPI\n. MARKDOWN VIEWER/COMMENTS\n- SIDEBAR FOR SESSION STATS\n. WORK VIEWS (?)\n. TMUX/HELM SWITCHER (PERMIT)\n---\n. CLI\nTMUX MANAGER\nCOLLECTOR TUI\nEMAILS ?",
+  "elapsed_s": 0.94
+}

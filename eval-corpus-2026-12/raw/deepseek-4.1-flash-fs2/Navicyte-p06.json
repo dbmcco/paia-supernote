@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "Company Work Surfaces\nG Suite - Documents                    Notion\nSlack - Comms                          Miro\nTwenty CRM -\nGithub - Code\nPlane/AirTable - Work/tasks",
+  "elapsed_s": 0.6
+}

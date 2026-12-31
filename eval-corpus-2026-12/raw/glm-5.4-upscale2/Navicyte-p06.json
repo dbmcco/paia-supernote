@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "upscale2",
+  "tiles": 1,
+  "text": "COMPANY WORK SURFACES\n\nG SUITE - DOCUMENTS\nZULIP - COMMS\nTWENTY CRM -\nGITHUB - CODE\nPLANE/ASANA - WORK/TASKS\n\nNOTION\nMiro",
+  "elapsed_s": 2.78
+}

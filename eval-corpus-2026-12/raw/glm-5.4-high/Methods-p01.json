@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "effort": "high",
+  "finish": "stop",
+  "text": "AM Management Methods\n\nThere are two Aspects of AM:\n1) Order taking i Management\n2) Active Expansion Management\n\nBoth need to scale, yet are different\nand both come together in a whole\naccount plan\n\n241209",
+  "elapsed_s": 1.74
+}

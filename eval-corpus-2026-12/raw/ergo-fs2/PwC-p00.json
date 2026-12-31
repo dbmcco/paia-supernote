@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "Project: PWC project partnership\nPurpose and Success Criteria:\nKey Schedule and Milestones:\nvs. \"Building Something\"\nAnd the problem is: if \"building\nSomething\" (eg. PACT) is not well\ndefined, it consumes a lot of\nspace & time and wandering,\nleading to lack of clarity.\n\u2606 DEV\nKey Participants:",
+  "elapsed_s": 3.35
+}

@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "upscale2",
+  "tiles": 1,
+  "text": "Prediction Models to Consider\n\nModels to\n\nHome Health/Hospital\n\nUTI\nMED ADHERENCE\nFALL\nSEPSIS\n\nCardiology\n\nReadmission risk\nCardio Myopathy\nCardio Vascular disease for diabetics pt\n\nFinance\n\nClaims denial\nPrior Auth denial\n\nPharmacology\n\nPrescription Error\nCASCADING EVENT",
+  "elapsed_s": 3.52
+}

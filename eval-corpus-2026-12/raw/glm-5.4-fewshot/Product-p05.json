@@ -1,0 +1,8 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "fewshot2",
+  "text": "DATA MANAGER\n\nThe Data policy Manager, Data Dictionary & Data Inventory all exist in the same space. Thus, we have all the information about each Data set in a common table for management.\n\nSet Name\nClient\nType\nDates of use\nDate of Archive\nDescription + Context Labels\nRetention options (what & why)",
+  "elapsed_s": 3.5
+}

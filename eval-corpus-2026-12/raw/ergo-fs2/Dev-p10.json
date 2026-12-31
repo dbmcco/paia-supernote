@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "Repo clean up\nWork graph in Work bowl\n1. e2e tests ?\n2. what is SAM searching ?\nWork graph ~ cross refs -> dead task\nclean up\nSpeed rift improvement:\nDead code\nforced use of diff visits\nUtil: forced simplification\n-> use of diffren as desql ?\nSD -> wg -> Agency -> creators\n\"unidentified\", \"deliberate\"\nvs. \"Building Something\"\nAND the problem is: if \"building\nSomething\" (eg. PAIA) is not well\ndefined, it consumes a lot of\nspace & time and wandering,\nleading to lack of clarity.\n\u2606DEV",
+  "elapsed_s": 5.75
+}

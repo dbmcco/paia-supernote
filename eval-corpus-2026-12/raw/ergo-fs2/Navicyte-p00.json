@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "NAV INTENT\n260714\nRAISE $39m TO GET TO CTLA\nPREP ORG FOR INVESTMENT & GROWTH\nTRACKING\n- PATHWAY DECISIONS \u2248 $ RAISE\n- POPULATION DECISION\n- GANTT FOR ANTHONY\n- IND/PRA PIPELINE\nVS. \"Building Something\"\nAND The problem is: if \"building\nSomething\" (eg. PAIA) is NOT well\ndefined, It consumes a lot of\nspace & time and wandering,\nleading to lack of clarity.\n\u2606 DEV",
+  "elapsed_s": 3.29
+}

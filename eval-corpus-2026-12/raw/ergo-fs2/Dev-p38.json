@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:ergo",
+  "model": "ergo",
+  "prep": "fewshot2",
+  "text": "P1 Extensions + CLI\n\nP1\n- Markdown viewer/comments\n- Sidebar for seeing stats\n- Word views (?)\n- Tmux/Herr switcher (rewrit)\n\nCLI\n- tmux manager\n- collector TUI\n- Emails?\n\nvs. \"Building Something\"\n\nAnd the problem is: if \"building\nSomething\" (eg. PAIA) is not well\ndefined, it consumes a lot of\nspace & time and wandering,\nleading to lack of clarity.\n\n\u2606 DEV",
+  "elapsed_s": 3.94
+}

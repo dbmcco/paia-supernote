@@ -1,0 +1,7 @@
+{
+  "engine": "gateway:deepseek-4.1-flash",
+  "model": "deepseek-4.1-flash",
+  "prep": "fewshot2",
+  "text": "Path planning to graph use cases\nSince I'm pushing graph for\nAdvanced work, I need real\nuse examples to show impact\n-> chat via CCM\n-> Json App creation\n-> BI Tool use -> API\n-> what else ?\n-> Data Library\n-> Legacy Link & Langview\no Research how to use\ngraph w/ tools\n241207",
+  "elapsed_s": 2.34
+}

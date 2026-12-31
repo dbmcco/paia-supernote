@@ -1,0 +1,9 @@
+{
+  "prompt_hash": "3c6c4f63c665",
+  "engine": "gateway:glm-5.4",
+  "model": "glm-5.4",
+  "prep": "upscale2",
+  "tiles": 1,
+  "text": "Repo clean up\n\nWork graph in Workbook\n1. e2e tests?\n\n2. What is SAM scanning?\n\nWorkgraph -churn vers \u2192 dead code\nclean up\n\nSpeedrift improvement:\nRead code\nforced use of diff drafts\nUXrift: forced simplification\n\u2192 use of diffgen as design?\n\nSD \u2192 Wg \u2192 Agency \u2192 Under5\n\u2606Dev",
+  "elapsed_s": 3.76
+}
