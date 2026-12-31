@@ -1,1 +1,8 @@
-(uncorrected draft)
+The DATA policy manual, DATA Dictionary & DATA inventory all exist in the same space. Thus, we have all the information about each Data set i na common table for management
+
+Set Name 
+Client 
+Dates of Use 
+Date of Archive 
+Descriptions of content labels 
+Rettention rubric (what is this)

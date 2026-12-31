@@ -1,1 +1,10 @@
-(uncorrected draft)
+PATH planning to graph use cases
+Since I'm pushing graph far Advanced walk, I need to use examples to show trends
+-> Chat via LLM
+-> JSON App creation
+-> BI TOOL use → API
+-> What else?
+-> DATA Library
+-> Legacy link & Lomgview
+
+0 research law to use graph w/ tools

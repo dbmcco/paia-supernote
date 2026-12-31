@@ -1,1 +1,19 @@
-(uncorrected draft)
+Folio: offline
+MOBIE
+Ux fixes (Ul on Mobile) 
+FASTER / BETTER SEARCH
+
+PAIA
+IMAGES: better chat adherence
+Long form tasks + cron
+Meetings → TBD
+freetime redux
+
+All CLI → verbose
+workboard 
+Ux overhaul
+"Who uses is" overhaul
+
+INRA
+Pack up
+Load Bal

@@ -1,1 +1,11 @@
-(uncorrected draft)
+P1 
+
+MARKDOWN VIEWER/Comments
+. Sidebar for seeing stats
+. Work Views (?)
+. TMUX / Herdr switcher (revisit)
+---
+. CLI 
+TMUX MANAGER
+collection TUI
+EMACS ?

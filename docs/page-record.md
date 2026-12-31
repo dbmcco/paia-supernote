@@ -65,3 +65,19 @@ Biggest unread: Zettle 107, Oracle 98, Oracle(1) 79, PKM 78, Meetings 35, Person
 26 notebooks, 681 pages: 194 read by the current hash, 238 readings kept, 487
 unread. `supernote record status` is the live number: the old 27 was a count
 before one notebook left the record.
+
+## State, 31 Dec 2026 09:13 ET
+
+26 notebooks, 681 pages: 254 read by the current hash, 298 readings kept
+(`supernote record status` is the live number).
+
+OCR baseline — first scored eval on owner-corrected truth
+(`docs/ocr-eval-2026-12.md`): 24 pages across 11 notebooks, engine glm
+(the reader default, glm-5.3-vision via the lunaroute gateway) mean WER
+35.96%, mean CER 19.18%, strict WER 36.67%, errors 0/24. Worst pages:
+Dev-p38 78.95%, Aberdeen-p04 72.00%, Dev-p00 60.00%, Product-p05 58.33%,
+Synth-p14 50.00%. Best: PwC-p00 7.14%, Technology-p01 11.43%,
+Methods-p01 11.76%, Quick-p00 12.28%. The old gate line (mean WER <= 10%,
+no class > 25%) is far away — the current reader misreads about a third of
+words on handwriting. Next: compare engines (local qwen3-vl:8b, luna) and
+test image prep / prompt changes against this corpus.

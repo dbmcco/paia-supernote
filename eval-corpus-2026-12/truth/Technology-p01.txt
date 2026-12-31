@@ -1,1 +1,16 @@
-(uncorrected draft)
+PREDICTION MODELS TO CONSIDER
+Models to
+HOME HEALTH/HOSPITAL
+UTI
+MED ADHERENCE
+FALLS
+SEPSIS
+CARDIOLOGY
+Readmission risk
+Cardio myopathy
+Cardio vascular disease for diatetes pt
+FINANCE
+Claims denial prior Auth denial
+pharmacology
+Prescription Errors 
+CASCAING EVENT

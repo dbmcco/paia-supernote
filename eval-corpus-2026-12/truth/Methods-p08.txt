@@ -1,1 +1,16 @@
-(uncorrected draft)
+Topics of discussion w clients
+GENERALLY
+• Clinical Data integration
+• Migran Acceleration
+• Care quality related to data integration
+• New predictive Algorithms
+• Study developments
+• GLP-1 pharma Sponshorship/collab
+• AI in legacy date
+• LLM training data
+• Licensing/revenue for training data
+• New feature dev discussions
+• Helpful potential integrations & Interop
+• Cloud read only
+• CMS rule changes — Searc
+• % budget vs Archive ~ cloud security

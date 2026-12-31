@@ -1,1 +1,15 @@
-(uncorrected draft)
+How - to Guides
+Design an expert agent, and why 
+How assign subagents intentionally
+How to design & use a fleet
+
+How & why to use a sequence of prompts
+
+Context poisons, what it is & How to audit IT
+Around the expertise fallacy
+How & why to add structure to agents with hooks
+How & why to use structured output
+How to craft a custom API/MCP for Controlling Messy Agents
+---
+My Business Approaches
+How to solve a complex problem

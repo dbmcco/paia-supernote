@@ -1,1 +1,13 @@
-(uncorrected draft)
+Workl qraph in Workk board
+1. e2e tests?
+2. what is SAM Searching?
+
+workgraph acrpss repos → dead task clean up
+
+Speedrift improvements:
+Dead code
+forced use of driff rifts
+UxRift : forced simplification
+→ use of diffusion as design ?
+SD → wg → Agency → updates
+★DEV
