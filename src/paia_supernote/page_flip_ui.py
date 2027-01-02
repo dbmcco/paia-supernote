@@ -55,6 +55,7 @@ nav { width: 250px; flex: none; overflow: auto; border-right: 1px solid #ddd; ba
       <button id="flip" disabled>Show text layer</button>
       <button id="prev" disabled>Prev</button>
       <button id="next" disabled>Next</button>
+      <button id="reread" disabled>Re-read page</button>
       <button id="save" disabled>Save</button>
     </div>
     <div id="split">
@@ -102,7 +103,7 @@ async function select(i) {
   const p = pages[i];
   $("pagename").textContent = p.notebook + " · page " + p.page;
   $("meta").textContent = (p.model || "") + " · " + (p.read_at || "").slice(0, 16);
-  $("text").disabled = false; $("save").disabled = false;
+  $("text").disabled = false; $("save").disabled = false; $("reread").disabled = false;
   $("flip").disabled = false; $("prev").disabled = i === 0; $("next").disabled = i === pages.length - 1;
   $("saved").textContent = "";
   const q = "notebook=" + encodeURIComponent(p.notebook) + "&page_id=" + encodeURIComponent(p.page_id);
@@ -160,6 +161,25 @@ $("flip").addEventListener("click", () => {
 });
 $("prev").addEventListener("click", () => { if (cur > 0) select(cur - 1); });
 $("next").addEventListener("click", () => { if (cur < pages.length - 1) select(cur + 1); });
+$("reread").addEventListener("click", async () => {
+  if (!data) return;
+  const b = $("reread"); const label = b.textContent; b.disabled = true; b.textContent = "Reading…";
+  $("saved").textContent = "reading again with the 3-shot reader…";
+  try {
+    const r = await fetch("/api/reread", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notebook: data.notebook, page_id: data.page_id }) });
+    const j = await r.json();
+    if (j.ok) {
+      const q = "notebook=" + encodeURIComponent(data.notebook) + "&page_id=" + encodeURIComponent(data.page_id);
+      const r2 = await fetch("/api/page?" + q); const j2 = await r2.json();
+      if (j2 && j2.boxes) data = j2;
+      $("text").value = j.text || ""; lines = linesOf(j.text || "");
+      $("meta").textContent = (j.model || "") + " · " + (j.read_at || "").slice(0, 16) + " · " + data.bands + " bands, " + data.lines + " lines, " + data.boxes.length + " boxed";
+      buildOverlay();
+      $("saved").textContent = "re-read " + (j.read_at || "").slice(0, 19) + " · " + j.chars + " chars";
+    } else { $("saved").textContent = "error: " + (j.error || "?"); }
+  } catch (e) { $("saved").textContent = "error: " + e; }
+  b.disabled = false; b.textContent = label;
+});
 $("save").addEventListener("click", async () => {
   if (!data) return;
   const body = JSON.stringify({ notebook: data.notebook, page_id: data.page_id, text: $("text").value });

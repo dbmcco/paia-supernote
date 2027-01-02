@@ -130,3 +130,58 @@ def test_server_serves_pages_page_image_and_save(tmp_path, monkeypatch):
         server.shutdown()
         server.server_close()
 
+
+
+def test_line_bands_splits_a_tall_merged_band():
+    import numpy as np
+
+    from paia_supernote.page_bands import line_bands, segment_bands
+
+    img = Image.new("L", (400, 320), 255)
+    d = ImageDraw.Draw(img)
+    d.rectangle([40, 20, 360, 50], fill=0)          # one normal line (30 px)
+    d.rectangle([40, 150, 360, 180], fill=0)        # one normal line
+    d.rectangle([40, 200, 360, 228], fill=0)        # three lines 2 px apart:
+    d.rectangle([40, 230, 360, 258], fill=0)        # segment_bands merges them
+    d.rectangle([40, 260, 360, 288], fill=0)
+    gray = np.array(img)
+    merged = segment_bands(gray)
+    assert [b["y0"] for b in merged] == [20, 150, 200], merged
+    split = line_bands(gray)
+    assert [(b["y0"], b["y1"]) for b in split] == [
+        (20, 51), (150, 181), (200, 229), (229, 259), (259, 289)
+    ]
+
+
+def test_server_reread_route_calls_reread_page(tmp_path, monkeypatch):
+    db = _db(tmp_path)
+    png = _png()
+    monkeypatch.setattr(page_flip, "fetch_page_image", lambda nb, pid, **kw: png)
+    calls = []
+    monkeypatch.setattr(
+        page_flip,
+        "reread_page",
+        lambda dbp, rd, nb, pid, **kw: calls.append((nb, pid)) or {
+            "ok": True, "text": "fresh read", "model": "muse-spark-open",
+            "read_at": "2027-01-02T12:00:00+00:00", "chars": 10,
+        },
+    )
+    server = page_flip.make_server(db, tmp_path / "record", port=0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        req = Request(
+            base + "/api/reread",
+            data=json.dumps({"notebook": "Quick", "page_id": "P1"}).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(req, timeout=5) as r:
+            j = json.loads(r.read())
+        assert j["ok"] is True and j["text"] == "fresh read"
+        assert calls == [("Quick", "P1")]
+    finally:
+        server.shutdown()
+        server.server_close()
+

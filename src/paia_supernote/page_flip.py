@@ -11,6 +11,7 @@ commits it.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import io
 import json
 import urllib.parse
@@ -24,7 +25,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from paia_supernote.page_bands import align_bands_to_lines, segment_bands
+from paia_supernote.page_bands import align_bands_to_lines, line_bands
 from paia_supernote.page_flip_ui import FLIP_HTML
 from paia_supernote.page_record import Reading, Record
 from paia_supernote.record_query import notebook_pages, show as record_show, status as record_status
@@ -114,7 +115,7 @@ def page_payload(
         notebook, page_id, organizer_url=organizer_url
     )
     img = Image.open(io.BytesIO(raw))
-    bands = segment_bands(np.array(img.convert("L")))
+    bands = line_bands(np.array(img.convert("L")))
     lines = [ln for ln in text.splitlines() if ln.strip()]
     pairs = align_bands_to_lines(bands, lines)
     boxes = [
@@ -180,6 +181,62 @@ def save_edit(
     }
 
 
+def reread_page(
+    db_path: Path,
+    record_dir: Path,
+    notebook: str,
+    page_id: str,
+    *,
+    now: str | None = None,
+) -> dict:
+    """Transcribe one page again with the wired reader; append that reading."""
+    spot = record_show(db_path, notebook, page_id)
+    from paia_supernote.main import load_config
+    from paia_supernote.reader import build_reader
+    from paia_supernote.uploader import SupernoteUploader
+
+    async def _run():
+        reader = build_reader(load_config())
+        uploader = SupernoteUploader()
+        await uploader.start()
+        try:
+            note_bytes = await uploader.download_notebook(f"{notebook}.note")
+        finally:
+            await uploader.stop()
+        texts, failures = await reader.transcribe_pages(note_bytes, pages=[spot["page"]])
+        model = str(getattr(reader, "vision_model_name", "") or "unknown")
+        return texts, failures, model
+
+    texts, failures, model = asyncio.run(_run())
+    text = texts.get(spot["page"])
+    if text is None:
+        raise RuntimeError(f"the reader returned nothing for page {spot['page']}")
+    stamp = now or datetime.now(timezone.utc).isoformat()
+    rec = Record(Path(db_path))
+    rec.init_schema()
+    rec.append(
+        Reading(
+            page_id=spot["page_id"],
+            page_hash=spot["page_hash"],
+            model=model,
+            read_at=stamp,
+            text=text,
+        )
+    )
+    rec.export(Path(record_dir))
+    commit_record(Path(record_dir), f"record: re-read {notebook} p{spot['page']} ({model})")
+    return {
+        "ok": True,
+        "notebook": notebook,
+        "page_id": spot["page_id"],
+        "page": spot["page"],
+        "model": model,
+        "read_at": stamp,
+        "text": text,
+        "chars": len(text),
+    }
+
+
 def make_handler(
     db_path: Path, record_dir: Path, *, organizer_url: str = ORGANIZER_URL
 ):
@@ -234,7 +291,8 @@ def make_handler(
             self._send_json({"ok": False, "error": "not found"}, HTTPStatus.NOT_FOUND)
 
         def do_POST(self) -> None:  # noqa: N802
-            if urllib.parse.urlparse(self.path).path != "/api/save":
+            route = urllib.parse.urlparse(self.path).path
+            if route not in ("/api/save", "/api/reread"):
                 self._send_json({"ok": False, "error": "not found"}, HTTPStatus.NOT_FOUND)
                 return
             try:
@@ -242,10 +300,13 @@ def make_handler(
                 payload = json.loads(self.rfile.read(length) or b"{}")
                 notebook = str(payload.get("notebook") or "")
                 page_id = str(payload.get("page_id") or "")
-                text = payload.get("text")
-                if not isinstance(text, str):
-                    raise ValueError("text must be a string")
-                result = save_edit(db_path, record_dir, notebook, page_id, text)
+                if route == "/api/save":
+                    text = payload.get("text")
+                    if not isinstance(text, str):
+                        raise ValueError("text must be a string")
+                    result = save_edit(db_path, record_dir, notebook, page_id, text)
+                else:
+                    result = reread_page(db_path, record_dir, notebook, page_id)
             except (KeyError, ValueError) as exc:
                 self._send_json(
                     {"ok": False, "error": str(exc)}, HTTPStatus.NOT_FOUND
@@ -254,6 +315,11 @@ def make_handler(
             except json.JSONDecodeError as exc:
                 self._send_json(
                     {"ok": False, "error": str(exc)}, HTTPStatus.BAD_REQUEST
+                )
+                return
+            except Exception as exc:  # noqa: BLE001 - reader/uploader failures
+                self._send_json(
+                    {"ok": False, "error": str(exc)}, HTTPStatus.INTERNAL_SERVER_ERROR
                 )
                 return
             self._send_json(result)

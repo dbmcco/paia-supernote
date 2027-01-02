@@ -86,3 +86,80 @@ def align_bands_to_lines(bands: list[dict], line_texts: list[str], *, gap: float
     pairs.reverse()
     return pairs
 
+
+
+def _split_band(ink: np.ndarray, band: dict, *, min_height: int, valley_frac: float,
+                max_ratio: float, med: int) -> list[dict]:
+    """Split one band at low-ink valleys inside it (a band that merged lines)."""
+    y0, y1 = band["y0"], band["y1"]
+    rows = ink[y0:y1].sum(axis=1)
+    if len(rows) == 0:
+        return [band]
+    peak = int(rows.max())
+    thr = max(3, int(peak * valley_frac))
+    cuts: list[int] = []
+    i, n = 0, len(rows)
+    while i < n:
+        if rows[i] <= thr:
+            j = i
+            while j < n and rows[j] <= thr:
+                j += 1
+            if i > min_height and n - j > min_height:
+                cuts.append(y0 + (i + j) // 2)
+            i = j
+        else:
+            i += 1
+    if not cuts:
+        return [band]
+    out: list[dict] = []
+    prev = y0
+    for c in cuts + [y1]:
+        sub = ink[prev:c]
+        if len(sub) == 0 or c - prev < min_height:
+            prev = c
+            continue
+        cols = np.where(sub.any(axis=0))[0]
+        if len(cols) == 0:
+            prev = c
+            continue
+        out.append({"y0": prev, "y1": c, "x0": int(cols.min()), "x1": int(cols.max()),
+                    "h": c - prev, "w": int(cols.max() - cols.min() + 1),
+                    "ink": int(sub.sum())})
+        prev = c
+    if not out:
+        return [band]
+    final: list[dict] = []
+    for nb in out:
+        if nb["h"] > max_ratio * med:
+            final.extend(_split_band(ink, nb, min_height=min_height, valley_frac=valley_frac,
+                                     max_ratio=max_ratio, med=med))
+        else:
+            final.append(nb)
+    return final
+
+
+def line_bands(gray: np.ndarray, *, thr: int = 170) -> list[dict]:
+    """Ink bands with tall merged bands split at their low-ink valleys.
+
+    segment_bands merges rows across gaps < min_gap, which for handwriting
+    chains several written lines into one band (Quick p0: one 223 px band for
+    three lines). Bands taller than 1.6 x the page's median band height are
+    cut at the low-ink run inside them, recursively.
+    """
+    bands = segment_bands(gray, thr=thr)
+    if not bands:
+        return []
+    heights = sorted(b["h"] for b in bands)
+    med = heights[len(heights) // 2]
+    if med <= 0:
+        return bands
+    ink = gray < thr
+    out: list[dict] = []
+    for b in bands:
+        if b["h"] > 1.6 * med:
+            out.extend(_split_band(ink, b, min_height=12, valley_frac=0.22,
+                                   max_ratio=1.6, med=med))
+        else:
+            out.append(b)
+    return out
+
